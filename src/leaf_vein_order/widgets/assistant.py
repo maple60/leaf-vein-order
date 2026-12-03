@@ -4,7 +4,15 @@ from pathlib import Path
 
 from qtpy.QtCore import QEvent, QPoint, QRectF, Qt, Signal
 from qtpy.QtGui import QColor, QPainter, QPainterPath, QPixmap, QRegion
-from qtpy.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from qtpy.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 
 _STAGE_TIPS_JA = {
@@ -202,6 +210,7 @@ class FolipukaAssistant(QWidget):
             "QFrame#folipuka_bubble QLabel {color: #252525; background: transparent;}"
             "QFrame#folipuka_bubble QToolButton {color: #555; background: transparent;"
             "border: none;}"
+            "QFrame#folipuka_bubble QScrollArea {background: transparent; border: none;}"
         )
         bubble_layout = QHBoxLayout(self.bubble)
         bubble_layout.setContentsMargins(10, 8, 10, 8 + SpeechBubble.TAIL_HEIGHT)
@@ -214,7 +223,14 @@ class FolipukaAssistant(QWidget):
         self.message.setWordWrap(True)
         self.message.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.message.setTextFormat(Qt.TextFormat.PlainText)
-        bubble_layout.addWidget(self.message, 1)
+        # Long messages scroll inside the bubble so the guide fits a small window.
+        self.message_area = QScrollArea()
+        self.message_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.message_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.message_area.setWidget(self.message)
+        self.message.setAutoFillBackground(False)
+        self.message_area.viewport().setAutoFillBackground(False)
+        bubble_layout.addWidget(self.message_area, 1)
         bubble_layout.addWidget(self.close_button, alignment=Qt.AlignmentFlag.AlignTop)
 
         self.mascot = QLabel(self)
@@ -273,11 +289,12 @@ class FolipukaAssistant(QWidget):
         if not force and self.message.text() == message:
             return
         self.message.setText(message)
+        self.message_area.verticalScrollBar().setValue(0)
         self._fit_text()
         self._clamp_position()
 
     def _fit_text(self):
-        """Measure wrapped text at its actual width before sizing the bubble."""
+        """Size the bubble to the wrapped text, scrolling it if the window is too short."""
         self.ensurePolished()
         layout = self.bubble.layout()
         margins = layout.contentsMargins()
@@ -285,14 +302,38 @@ class FolipukaAssistant(QWidget):
             self.width() - margins.left() - margins.right()
             - self.close_button.width() - layout.spacing()
         )
-        self.message.setFixedWidth(text_width)
-        self.message.setFixedHeight(self.message.heightForWidth(text_width))
+        available = max(
+            self.parentWidget().height() - self.mascot.height()
+            - margins.top() - margins.bottom(),
+            3 * self.message.fontMetrics().lineSpacing(),
+        )
+        text_height = self._text_height(text_width)
+        scrolling = text_height > available
+        scrollbar_width = 0
+        if scrolling:
+            # The scroll bar plus a small gap so the text does not touch it.
+            scrollbar_width = self.message_area.verticalScrollBar().sizeHint().width() + 4
+            text_width -= scrollbar_width
+            text_height = self._text_height(text_width)
+        self.message_area.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOn if scrolling
+            else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.message.setFixedSize(text_width, text_height)
+        self.message_area.setFixedSize(text_width + scrollbar_width, min(text_height, available))
         layout.invalidate()
         self.bubble.setFixedHeight(layout.sizeHint().height())
         self.setFixedHeight(self.bubble.height() + self.mascot.height())
         self.layout().activate()
         layout.activate()
         self._update_mask()
+
+    def _text_height(self, width):
+        # A label measures no smaller than its minimum size, so release the
+        # previous fixed size first; otherwise the bubble never shrinks.
+        self.message.setMinimumSize(0, 0)
+        self.message.setMaximumSize(16777215, 16777215)
+        return self.message.heightForWidth(width)
 
     def _clamp_position(self):
         host = self.parentWidget()
@@ -321,6 +362,7 @@ class FolipukaAssistant(QWidget):
             if event.type() in (QEvent.Type.Resize, QEvent.Type.Move):
                 self._update_mask()
         if watched is getattr(self, "_host", None) and event.type() == QEvent.Type.Resize:
+            self._fit_text()
             self._clamp_position()
         if watched is getattr(self, "mascot", None):
             if (event.type() == QEvent.Type.MouseButtonPress

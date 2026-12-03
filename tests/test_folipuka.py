@@ -84,5 +84,43 @@ def test_wrapped_tips_fit_after_stage_changes(guide_window, font_size):
         app.processEvents()
         assert guide.message.height() >= guide.message.heightForWidth(guide.message.width())
         body_bottom = guide.bubble.height() - guide.bubble.TAIL_HEIGHT
-        assert guide.message.geometry().bottom() < body_bottom
+        assert guide.message_area.geometry().bottom() < body_bottom
         assert host.rect().contains(guide.geometry())
+
+
+@pytest.mark.parametrize("language", ["en", "ja"])
+def test_long_tips_scroll_inside_a_short_window(guide_window, language):
+    app, host, guide = guide_window
+    host.resize(700, 420)
+    font = guide.message.font()
+    font.setPointSize(14)
+    guide.message.setFont(font)
+    guide.set_language(language)
+    guide.set_stage("image")
+    app.processEvents()
+    short_height = guide.height()
+    for stage in STAGE_TIPS[language]:
+        guide.set_stage(stage)
+        app.processEvents()
+        assert host.rect().contains(guide.geometry())
+        assert guide.message.height() >= guide.message.heightForWidth(guide.message.width())
+    guide.set_stage("orders")
+    app.processEvents()
+    assert guide.message_area.verticalScrollBar().maximum() > 0
+    # A short tip after a long one shrinks the bubble back.
+    guide.set_stage("image")
+    app.processEvents()
+    assert guide.height() == short_height
+    assert guide.message_area.verticalScrollBar().maximum() == 0
+
+
+def test_guide_refits_when_the_window_grows(guide_window):
+    app, host, guide = guide_window
+    host.resize(700, 420)
+    guide.set_stage("orders")
+    app.processEvents()
+    assert guide.message_area.verticalScrollBar().maximum() > 0
+    host.resize(900, 1400)
+    app.processEvents()
+    assert guide.message_area.verticalScrollBar().maximum() == 0
+    assert host.rect().contains(guide.geometry())
