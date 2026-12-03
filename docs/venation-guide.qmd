@@ -1,7 +1,6 @@
 ---
 title: "Telling veins apart"
 title-ja: "葉脈の見分け方"
-toc-depth: 2
 ---
 
 :::: {.content-visible unless-profile="ja"}
@@ -166,46 +165,6 @@ of focus, or lost in thresholding. As a note on image observation, this page
 recommends **not concluding from a binary image alone that FEVs or closed
 meshes are absent**.
 
-## 6. Recording doubtful cases and using this for image analysis
-
-| Situation | What to check |
-|---|---|
-| Width alone does not separate 2° from 3° | Compare the framework and mesh repeated across the leaf, and look at course and connections |
-| A loop is visible | Check whether the loop has 2° width or is formed by thinner veins |
-| One spot departs from the typical pattern | Check several areas (middle, base, apex, both sides) and record the differences |
-| 4° and 5° cannot be separated | Record only what can be distinguished, such as "4° and higher" or "higher-order veins" |
-| A vein continues outside the image | Do not treat the cut end as a natural ending; go back to the whole image |
-
-Labels from this repository's [semi-automatic tracing of vein orders by two
-clicks](methods/vein-tracing.qmd) are assigned while checking them against
-morphological judgments like these. **Paths found from image width and
-connectivity do not necessarily match the orders of Ellis et al.** Check in
-particular for multiple 1° veins, intersecondary veins, loops, and gaps in the
-image.
-
-An example record follows. It is not the result for a particular species or
-specimen.
-
-> One 1° vein, pinnate. Main 2° veins in the middle of the blade simple brochidodromous. 3° veins between 2° veins reticulate. 4° and higher not distinguished at this image resolution. Areoles and FEVs not judged.
-
-Adding the specimen ID, the part observed, the image resolution and scale,
-and the close-ups the judgment was based on makes later comparison easier.
-This way of recording and checking automatic labels is a practical suggestion
-of this page.
-
-## Sources and figures
-
-Page numbers in the text are **printed page numbers of the book**. In the PDF
-consulted, printed p. 47 is page 56 of the PDF. The main sections are: vein
-orders pp. 47–56, 1° vein arrangement pp. 57–60, 2° types pp. 64–72,
-intersecondary veins pp. 80–83, 3° arrangements pp. 84–88, and areoles and
-FEVs pp. 98–100.
-
-The figures are schematics drawn for this page from the definitions in the
-Manual. They are not reproductions or tracings of the original figures. They
-emphasize the relationships needed for judging and omit some fine veins and
-margin details.
-
 ## References
 
 ::: {#refs}
@@ -315,30 +274,6 @@ opposite / alternate は、単に「主脈上での付き方が対生か互生�
 - **Freely ending veinlet / FEV（自由終末細脈）**：網目の内部へ入り、反対側の脈につながらずに終わる細脈です。分岐しないもの、1回分岐するもの、複数回分岐するものなどを記録します。「FEV」は全種に共通の特定の次数番号を意味しません（原典 pp. 56, 99–100）。
 
 画像上で途切れた脈は、細すぎる、染色が弱い、ピントが外れている、二値化で消えた、などの可能性もあります。これは本ページの画像観察上の注意で、**二値画像だけからFEVや閉じた網目の欠如を断定しない**ことを勧めます。
-
-## 6. 迷ったときの記録と画像解析への使い方
-
-| 迷いやすい場面 | 確認すること |
-|---|---|
-| 太さだけでは2次脈と3次脈を分けにくい | 葉全体に繰り返される骨格と網目を比較し、走行・接続先も見る |
-| ループが見える | そのループが2次脈相当の太さか、より細い脈によるものかを確認する |
-| 1か所だけ典型から外れる | 中央・基部・先端、左右の複数区画を確認し、部位差を残す |
-| 4次と5次を分けられない | 「4次以上」「高次脈」など、区別できる範囲で記録する |
-| 画像の外へ脈が続く | 切断端を自然な終端として扱わず、全体画像に戻る |
-
-本リポジトリの[2点指定による次数の半自動追跡](methods/vein-tracing.qmd)で得られるラベルは、このような形態学的判定と照合しながら付けます。**画像の太さや連結性から得る経路が、Ellis et al. の次数とそのまま一致するとは限りません。** とくに複数の1次脈、間二次脈、ループ、画像の欠損を確認します。
-
-次は記録の書き方の例です。特定の種・標本の判定結果ではありません。
-
-> 1次脈は1本で羽状配置。葉身中央部の主要な2次脈は simple brochidodromous。2次脈間の3次脈は reticulate。4次以上は画像解像度のため区別せず。Areole と FEV は判定保留。
-
-この記録に、標本ID、観察部位、画像の解像度・スケール、判定の根拠となる拡大画像を添えると、後から比較しやすくなります。この記録方法と自動ラベルの確認手順は本ページの実務上の提案です。
-
-## 出典と図について
-
-本文のページ番号は**書籍の印刷ページ**です。参照した添付PDFでは、印刷 p. 47 はPDFの56ページ目に相当します。主な参照箇所は、次数判定 pp. 47–56、1次脈の配置 pp. 57–60、2次脈の型 pp. 64–72、間二次脈 pp. 80–83、3次脈の配置 pp. 84–88、areole と FEV pp. 98–100 です。
-
-図は原典の定義を参考に、本ページ用に独自に作成した模式図です。原著図の転載・トレースではありません。判定に必要な関係を強調し、細脈や葉縁形状の一部を省略しています。日本語の説明語は理解のためのもので、厳密な照合には併記した英語用語を使ってください。
 
 ## 参考文献
 

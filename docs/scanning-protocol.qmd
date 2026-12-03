@@ -155,10 +155,10 @@ not combine it with the specimen's vein length without thought. Using the
 specimen area does not give a VLA of the fresh leaf corrected for shrinkage.
 For a local ROI, use the matching local area, not the whole-leaf area.
 
-## Close-ups of the minor veins (not settled)
+## Close-ups of the minor veins
 
 The following is an option to consider after the whole leaves are scanned.
-It is not part of the standard whole-leaf procedure.
+It has not been carried out yet.
 
 - Divide the blade of the same specimen into upper, middle, and lower thirds
   along its length, and pick one region in each.
@@ -188,22 +188,7 @@ The GT-X980's nominal optical resolution with the Film Area Guide is
 4800 dpi; 6400 dpi applies to the film holder. Even if 6400 dpi can be chosen
 with this setup, it may not add structural detail.
 
-## Draft text for Methods
-
-The following draft matches the adopted whole-leaf settings. Check it against
-the actual records, and do not describe steps that were not done. Add the
-clearing, staining, and mounting methods, the number of specimens, the
-sampling design, and how vein orders were judged and measured.
-
-> Whole-leaf images of cleared and stained leaves were acquired in transmitted light with a flatbed scanner (EPSON GT-X980) and EPSON Scan. In Professional Mode, the document type was set to "Film (with Film Area Guide)" and the film type to "Positive Film", and images were scanned at 2400 dpi in 48-bit color at original size. Unsharp mask, descreening, color restoration, backlight correction, dust removal, and DIGITAL ICE were not used, and images were saved as uncompressed TIFF files with an embedded ICC profile. Major veins were defined as 1° to 3° veins and minor veins as 4° and higher, and the whole-leaf images were used to measure the major veins.
-
-Close-ups of the minor veins are not part of the current Methods draft.
-
-## Basis and sources
-
-The resolutions used in earlier studies are examples that depend on the
-equipment and specimens; they alone do not guarantee the resolving power
-here.
+## Sources
 
 | Source | Relevant method or specification |
 |---|---|
@@ -214,8 +199,6 @@ here.
 | [GT-X980 User's Guide: scanning film (Japanese)](https://download4.epson.biz/sec_pubs/epson_gt-x980/useg/ja/html/sb_1.htm) | Document type, film type, bit depth, and other settings. |
 | [GT-X980 product page (Japanese)](https://www.epson.jp/products/scanner/gtx980/) | 6400 dpi with the film holder; 4800 dpi for reflective documents and the Film Area Guide. |
 | [International Color Consortium: profiles](https://www.color.org/profile/) | How embedded profiles define the color data. |
-
-Sources accessed on 20 November 2026.
 
 ## References
 
@@ -342,9 +325,10 @@ JPEGからTIFFへの変換では、JPEG圧縮で失われた情報は戻らな�
 標本面積を使っても収縮を補正した生葉状態のVLAになるわけではない。
 局所ROIでは対応する局所面積を使い、全葉面積とは区別する。
 
-## minor veinsの追加撮影案（未確定）
+## minor veinsの追加撮影案
 
-以下は全葉取得後に検討する追加案であり、今回の全葉の標準手順には含めない。
+以下は全葉取得後に検討する追加案。
+まだ実行していない。
 
 - 同じ標本の葉身を長さ方向に上・中・下の3区画に分け、各区画から1領域を選ぶ。
 - 一次脈を避け、主脈と葉縁の間を対象とする。位置を全葉画像に記録する。
@@ -361,18 +345,7 @@ JPEGからTIFFへの変換では、JPEG圧縮で失われた情報は戻らな�
 GT-X980のフィルムエリアガイド使用時の公称光学解像度は4800 dpiであり、6400 dpiはフィルムホルダー使用時の仕様である。
 今回の設置方法で6400 dpiを選択できても、追加の構造情報が得られるとは限らない。
 
-## Methods用文案
-
-以下は採用した全葉設定に対応する文案である。実際の取得記録と照合し、未実施の処理や確認を実施済みとして記述しない。
-透明化・染色・封入方法、標本数、サンプリング設計、葉脈次数の判定と計測方法は別途追記する。
-
-> 透明化・染色した葉脈標本の全葉画像を、フラットベッドスキャナー（EPSON GT-X980）およびEPSON Scanを用いて透過光で取得した。プロフェッショナルモードで原稿種を「フィルム（フィルムエリアガイド使用）」、フィルムタイプを「ポジフィルム」とし、2400 dpi、48bitカラー、等倍で取り込んだ。アンシャープマスク、モアレ除去、退色復元、逆光補正、ホコリ除去およびDIGITAL ICEは使用せず、画像をICCプロファイル付きの非圧縮TIFFとして保存した。Major veinsを1〜3次脈、minor veinsを4次以上と定義し、全葉画像をmajor veinsの測定に用いた。
-
-minorの局所撮影は現段階のMethods文案に含めない。
-
-## 根拠と参考資料
-
-既存研究のdpi設定は装置・標本条件を含む個別の例であり、それだけで今回の解像力を保証するものではない。
+## 参考資料
 
 | 資料 | 関連する方法・仕様 |
 |---|---|
@@ -383,8 +356,6 @@ minorの局所撮影は現段階のMethods文案に含めない。
 | [GT-X980ユーザーズガイド：フィルムのスキャン](https://download4.epson.biz/sec_pubs/epson_gt-x980/useg/ja/html/sb_1.htm) | 原稿種、フィルムタイプ、色深度などの設定。 |
 | [GT-X980製品情報](https://www.epson.jp/products/scanner/gtx980/) | フィルムホルダー使用時6400 dpi、反射原稿／フィルムエリアガイド使用時4800 dpi。 |
 | [International Color Consortium：プロファイル](https://www.color.org/profile/) | 埋め込みプロファイルによる色データの解釈。 |
-
-資料参照日：2026年11月20日。
 
 ## 参考文献
 

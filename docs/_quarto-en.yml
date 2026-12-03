@@ -7,8 +7,6 @@ project:
 website:
   navbar:
     left:
-      - href: index.qmd
-        text: Home
       - href: user-guide.qmd
         text: User guide
       - text: Specimens
@@ -29,8 +27,8 @@ website:
         menu:
           - href: development/index.qmd
             text: Development
-          - href: development/code-walkthrough.qmd
-            text: Code walkthrough
+          #- href: development/code-walkthrough.qmd
+          #  text: Code walkthrough
     right:
       # _includes/language-switch.html points this at the Japanese version of the current page.
       - href: ja/index.html
