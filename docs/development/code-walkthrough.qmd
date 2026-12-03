@@ -705,7 +705,7 @@ over when the analysis is resumed. The 1° measurement still assumes a single
 midrib and uses the end points of the last confirmed 1° vein.
 
 This interaction follows the live-wire approach in
-[Fig. 3 of phenoVein (Bühler et al., 2015)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3),
+[Fig. 3 of phenoVein](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3) [@buhler2015],
 where 2° veins are selected by start and end points on the skeleton. The
 earlier whole-leaf assignment of 1°, 2°, and 3° veins was removed from the
 UI; the old calculation functions and compatibility with saved analyses
@@ -817,7 +817,7 @@ recommended values if none exists and opens it, `Reload` applies edits, and
 
 ### Path measurement (1° and 2°)
 
-In the reference protocol (Sack & Scoffoni 2013), 1° and 2° veins are traced
+In the reference protocol [@sack2013a], 1° and 2° veins are traced
 as segmented lines on the whole-leaf image, and their total length is divided
 by leaf area. `vein_paths.py` implements this method (not shown in the dock
 now). `Draw Vein Paths` creates a `<image name> vein paths` Shapes layer on
@@ -840,7 +840,7 @@ skeletonizes labels 1, 2, and 3 separately and adds up skan branch lengths.
 The combined rows (`primary_secondary` = 1 + 2, `major` = 1 + 2 + 3) are sums
 of the single-order lengths. Re-skeletonizing the combined region shortens
 the skeleton at order boundaries and could make major shorter than primary.
-Defining major as 1° to 3° follows Sack & Scoffoni (2013).
+Defining major as 1° to 3° follows @sack2013a.
 
 In the default flow, leaf area comes from the confirmed leaf mask of the same
 ROI. External input is kept as a separate option and used only when chosen

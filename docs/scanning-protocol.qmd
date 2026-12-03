@@ -172,7 +172,7 @@ It is not part of the standard whole-leaf procedure.
   excludes the area covered by 2° and other veins, and keep it the same for
   every specimen.
 
-Scoffoni et al. (2011) imaged one region near the middle of each of the
+@scoffoni2011 imaged one region near the middle of each of the
 upper, middle, and lower parts (three regions of 1.5 or 6 mm² each) under a
 microscope with 5× or 10× objectives and averaged the minor vein
 measurements. Their published protocol also uses three rectangles of at
@@ -197,7 +197,7 @@ sampling design, and how vein orders were judged and measured.
 
 Close-ups of the minor veins are not part of the current Methods draft.
 
-## Basis and references
+## Basis and sources
 
 The resolutions used in earlier studies are examples that depend on the
 equipment and specimens; they alone do not guarantee the resolving power
@@ -205,12 +205,17 @@ here.
 
 | Source | Relevant method or specification |
 |---|---|
-| [Sack et al. (2012), Nature Communications](https://www.nature.com/articles/ncomms1835) | Whole leaves scanned at 600–1200 dpi to measure 1° to 3° vein traits; minor veins from microscope images. |
-| [Study of *Quercus ilex* (2014), Annals of Botany](https://pmc.ncbi.nlm.nih.gov/articles/PMC4111378/) | Cleared and stained leaves scanned at 1200 dpi; major vein density from 1° to 3° vein lengths. |
-| [Scoffoni et al. (2011), Plant Physiology](https://sites.lifesci.ucla.edu/eeb-sacklab/wp-content/uploads/sites/71/2016/03/ScoffoniRawlsMcKownCochardSack_2011_PlantPhys.pdf) | Major as 1° to 3° and minor as 4° and higher; minor veins measured in three regions. |
+| @sackDevelopmentallyBasedScaling2012 | Whole leaves scanned at 600–1200 dpi to measure 1° to 3° vein traits; minor veins from microscope images. |
+| @peguero-pina2014 | Cleared and stained leaves scanned at 1200 dpi; major vein density from 1° to 3° vein lengths. |
+| @scoffoni2011 | Major as 1° to 3° and minor as 4° and higher; minor veins measured in three regions. |
 | [Scoffoni and Sack, Quantifying leaf vein traits](https://prometheusprotocols.net/structure/anatomy-and-microscopy/anatomical-image-analysis/quantifying-leaf-vein-traits/) | Where to image, judging orders, and handling the area covered by veins. |
 | [GT-X980 User's Guide: scanning film (Japanese)](https://download4.epson.biz/sec_pubs/epson_gt-x980/useg/ja/html/sb_1.htm) | Document type, film type, bit depth, and other settings. |
 | [GT-X980 product page (Japanese)](https://www.epson.jp/products/scanner/gtx980/) | 6400 dpi with the film holder; 4800 dpi for reflective documents and the Film Area Guide. |
 | [International Color Consortium: profiles](https://www.color.org/profile/) | How embedded profiles define the color data. |
 
 Sources accessed on 20 November 2026.
+
+## References
+
+::: {#refs}
+:::

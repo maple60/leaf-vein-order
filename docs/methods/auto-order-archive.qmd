@@ -401,7 +401,7 @@ This bias depends only on direction, not on vein width or order.
 
 ### The overall idea
 
-Vein orders follow the Manual of Leaf Architecture (Ellis et al., 2009). The
+Vein orders follow the Manual of Leaf Architecture [@ellis2009, "Determining Vein Order and Type"]. The
 key points are:
 
 - Order is decided by both **width** (gauge) and **course**.
@@ -1015,9 +1015,11 @@ The leaf outline is the leaf region from the first pass of the two-step Otsu
 with its holes filled (item 3 in section 4.7). If no outline is given, the
 vein network closed and with its holes filled is used instead.
 
+PlantPose [@liuPlantPoseUniversalPlant2026] estimates plant skeletons from
+images but was not used here, because it outputs only tree structures and no
+vein orders.
+
 ## References
 
-- Ellis, B., Daly, D. C., Hickey, L. J., et al. (2009). *Manual of Leaf Architecture*. Cornell University Press. Section "Determining Vein Order and Type".
-- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
-- Sack, L., & Scoffoni, C. (2013). Leaf venation: structure, function, development, evolution, ecology and applications in the past, present and future. *New Phytologist*, 198, 983–1000.
-- Liu, X., Santo, H., Toda, Y., & Okura, F. (2026). PlantPose: Universal plant skeleton estimation via tree-constrained graph generation. *International Journal of Computer Vision*, 134, 314. (Not used here, because it outputs only tree structures and no vein orders.)
+::: {#refs}
+:::

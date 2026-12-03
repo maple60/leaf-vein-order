@@ -80,7 +80,7 @@ $M$ inside it.
 
 **Otsu's method** picks the threshold $t$ that splits the brightness
 histogram into two groups so that the **between-class variance** below is
-largest (Otsu 1979).
+largest [@otsu1979].
 
 $$
 t^{*} = \arg\max_t \; \omega_0(t)\,\omega_1(t)\,\bigl(\mu_0(t) - \mu_1(t)\bigr)^2
@@ -179,7 +179,7 @@ rebuilt.
 
 1° and 2° veins are traced one at a time by clicking a **start and an end
 point**. This follows the live-wire approach in Fig. 3 of phenoVein
-(Bühler et al. 2015), where a vein is selected by its start and end points on
+[@buhler2015], where a vein is selected by its start and end points on
 the skeleton.
 
 ### 3.1 Snapping clicks to the skeleton
@@ -219,7 +219,7 @@ $$
 w(u,v) = \frac{\ell(u,v)}{\max\!\Bigl(1,\ \tfrac{d(u)+d(v)}{2}\Bigr)^{2}}
 $$
 
-and **Dijkstra's algorithm** (Dijkstra 1959) finds the path with the
+and **Dijkstra's algorithm** [@dijkstra1959] finds the path with the
 smallest total cost from start to end. Dividing length by the squared
 diameter makes thick veins "cheap" and thin veins "expensive". One pixel
 along a 10 px vein costs $1/100$, one 25th of the $1/4$ cost along a 2 px
@@ -328,8 +328,7 @@ $$
    Being near a junction alone is not enough to drop a sample, so that a 1°
    vein with many fine branches does not lose most of its samples.
 6. Fit a **cubic smoothing spline** to the remaining samples, with the
-   smoothness $\lambda$ chosen by generalized cross-validation (GCV; Craven &
-   Wahba 1979) (SciPy's `make_smoothing_spline`).
+   smoothness $\lambda$ chosen by generalized cross-validation (GCV) [@craven1978] (SciPy's `make_smoothing_spline`).
 7. Do not extrapolate over excluded stretches at either end; extend them with
    the nearest kept value. The result is clipped to
    $[\max(0.5,\ \min r_{\text{kept}}),\ \max r_{\text{kept}}]$, so it never
@@ -381,8 +380,7 @@ not from the paths at confirmation, so manual repainting is included.
 - **2° and 3° veins**: each label region is skeletonized and split by skan
   into branches at junctions and end points; $L_k$ is the sum of branch
   lengths.
-- **Combined rows** (1° + 2°, and major = 1° to 3° following Sack & Scoffoni
-  (2013)): the **sum** of the per-order $L_k$. Re-skeletonizing the combined
+- **Combined rows** (1° + 2°, and major = 1° to 3° following @sack2013a): the **sum** of the per-order $L_k$. Re-skeletonizing the combined
   region let the skeleton cut corners at order boundaries, which could make
   major shorter than 1°.
 - Label 4 (Uncertain) is not counted in any order.
@@ -446,8 +444,5 @@ order.
 
 ## References
 
-- Bühler, J., Rishmawi, L., Pflugfelder, D., Huber, G., Scharr, H., Hülskamp, M., Koornneef, M., Schurr, U., & Jahnke, S. (2015). phenoVein—A tool for leaf vein segmentation and analysis. *Plant Physiology*, 169(4), 2359–2370. <https://doi.org/10.1104/pp.15.00974>
-- Craven, P., & Wahba, G. (1979). Smoothing noisy data with spline functions. *Numerische Mathematik*, 31, 377–403.
-- Dijkstra, E. W. (1959). A note on two problems in connexion with graphs. *Numerische Mathematik*, 1, 269–271.
-- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
-- Sack, L., & Scoffoni, C. (2013). Leaf venation: structure, function, development, evolution, ecology and applications in the past, present and future. *New Phytologist*, 198, 983–1000.
+::: {#refs}
+:::

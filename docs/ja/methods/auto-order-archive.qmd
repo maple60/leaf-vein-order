@@ -319,7 +319,7 @@ fig.tight_layout(); fig.savefig(FIG / "chain_length_bias.png", dpi=100)
 
 ### 全体の考え方
 
-次数の決め方は Manual of Leaf Architecture（Ellis et al., 2009）に従います。要点は次の4つです。
+次数の決め方は Manual of Leaf Architecture [@ellis2009, "Determining Vein Order and Type" の節] に従います。要点は次の4つです。
 
 - 次数は**太さ**（gauge）と**走り方**（course）の両方で決める。
 - 次数は、その脈が**最も太い所（付け根に近い所）**で判断する。
@@ -780,9 +780,10 @@ Ellis は、3次脈の太さを持つ縁の脈を fimbrial vein と呼んでい�
 
 葉の輪郭は、2段階 Otsu の1回目で得た葉の領域の穴を埋めて使います（4.7 節の3）。輪郭が渡されないときは、葉脈の網目を閉じて穴を埋めたものを代わりに使います。
 
+画像から植物の骨格を推定する PlantPose [@liuPlantPoseUniversalPlant2026] は、木構造しか出力せず、
+次数も出さないため、ここでは使っていません。
+
 ## 参考文献
 
-- Ellis, B., Daly, D. C., Hickey, L. J., et al. (2009). *Manual of Leaf Architecture*. Cornell University Press. "Determining Vein Order and Type" の節。
-- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
-- Sack, L., & Scoffoni, C. (2013). Leaf venation: structure, function, development, evolution, ecology and applications in the past, present and future. *New Phytologist*, 198, 983–1000.
-- Liu, X., Santo, H., Toda, Y., & Okura, F. (2026). PlantPose: Universal plant skeleton estimation via tree-constrained graph generation. *International Journal of Computer Vision*, 134, 314.（木構造しか出力せず、次数も出さないため、ここでは使っていない）
+::: {#refs}
+:::

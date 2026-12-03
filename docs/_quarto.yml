@@ -3,6 +3,7 @@ project:
   output-dir: _site
 
 lang: en
+bibliography: references.bib
 
 website:
   title: Leaf Vein Order

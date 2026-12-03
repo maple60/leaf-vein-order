@@ -175,7 +175,7 @@ dock は、`3. Leaf mask`（葉身の確定と葉脈の抽出）と `4. Vein mas
 `order_labels.endpoint_traces` に保存し、`Load Export / Resume` で復元します。
 1次脈が1本のときは、最後に確定したその端点を長さの計測にも使います。現在の1次脈の
 計測は、1次脈が1本であることを前提にしています。
-この操作は、[Bühler et al. (2015) の Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3)
+この操作は、@buhler2015 の [Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3)
 にある、骨格に沿った live-wire の例に倣っています。
 
 ## 葉面積、VLA、Export

@@ -73,7 +73,7 @@ flowchart TB
 
 ### 方法
 
-**Otsu の方法**は、明るさのヒストグラムを2つの組に分ける閾値 $t$ を、次の**クラス間分散**が最大になるように選ぶ方法です（Otsu 1979）。
+**Otsu の方法**は、明るさのヒストグラムを2つの組に分ける閾値 $t$ を、次の**クラス間分散**が最大になるように選ぶ方法です [@otsu1979]。
 
 $$
 t^{*} = \arg\max_t \; \omega_0(t)\,\omega_1(t)\,\bigl(\mu_0(t) - \mu_1(t)\bigr)^2
@@ -143,7 +143,7 @@ mask を手で直すと、配列の比較で変化を検出して作り直しま
 ## 3. 2点から1本の脈を追跡する
 
 1次脈・2次脈は、1本ずつ**始点と終点の2点**をクリックして追跡します。
-この操作は phenoVein（Bühler et al. 2015）の Fig. 3 にある、骨格上の始点・終点を指定して脈を選ぶ live-wire 方式を参考にしています。
+この操作は phenoVein [@buhler2015] の Fig. 3 にある、骨格上の始点・終点を指定して脈を選ぶ live-wire 方式を参考にしています。
 
 ### 3.1 クリックを骨格に合わせる
 
@@ -177,7 +177,7 @@ $$
 w(u,v) = \frac{\ell(u,v)}{\max\!\Bigl(1,\ \tfrac{d(u)+d(v)}{2}\Bigr)^{2}}
 $$
 
-始点から終点まで、コストの合計が最小の経路を **Dijkstra 法**（Dijkstra 1959）で求めます。
+始点から終点まで、コストの合計が最小の経路を **Dijkstra 法** [@dijkstra1959] で求めます。
 長さを直径の2乗で割るので、太い脈の上は「安く」、細い脈の上は「高く」なります。
 直径 10 px の脈を 1 px 進むコストは $1/100$ で、直径 2 px の脈を 1 px 進むコスト $1/4$ の 25 分の1です。
 
@@ -257,7 +257,7 @@ r(x) > b(x) + \max\bigl(0.5\ \text{px},\ 0.05\,b(x)\bigr)
 $$
 
    分岐点の近くというだけでは除きません。細脈が多数分岐する1次脈で、ほとんどの標本を捨ててしまわないためです。
-6. 残った標本に、**3次の平滑化スプライン**を当てはめます。平滑度 $\lambda$ は一般化交差検証（GCV; Craven & Wahba 1979）で選びます（SciPy の `make_smoothing_spline`）。
+6. 残った標本に、**3次の平滑化スプライン**を当てはめます。平滑度 $\lambda$ は一般化交差検証（GCV） [@craven1978] で選びます（SciPy の `make_smoothing_spline`）。
 7. 両端の除外区間には外挿せず、最も近い採用値で延長します。結果は $[\max(0.5,\ \min r_{\text{採用}}),\ \max r_{\text{採用}}]$ の範囲に制限し、負の幅や観測を超える太りを作りません。
 
 単調に細くなることは強制しないので、緩やかな太りや先端への細まりは残ります。
@@ -291,7 +291,7 @@ Export では、確定時の経路ではなく、**その時点の次数ラベ�
 - **1次脈**：ラベル 1 の領域を骨格化し、3.2節と同じコストで、最後に確定した1次脈の端点（骨格に合わせた点）を結ぶ**1本の経路**の長さを測ります（`primary_path_skeleton`）。
   端点の記録がないときは、長さ×直径² で重みを付けた2回の探索で、最も支持の大きい連結成分の両端を推定します。どちらも1次脈が1本の葉を前提にしています。
 - **2次脈・3次脈**：それぞれのラベル領域を骨格化し、skan で分岐点・端点ごとの枝に分け、枝の長さの合計を $L_k$ とします。
-- **合算の行**（1次+2次と、Sack & Scoffoni (2013) に従って1〜3次をまとめた major）：次数ごとの $L_k$ の**和**です。まとめた領域を骨格化し直すと、次数の境目で骨格が近道をし、major が1次脈より短くなることがあったためです。
+- **合算の行**（1次+2次と、@sack2013a に従って1〜3次をまとめた major）：次数ごとの $L_k$ の**和**です。まとめた領域を骨格化し直すと、次数の境目で骨格が近道をし、major が1次脈より短くなることがあったためです。
 - ラベル 4（Uncertain）はどの次数にも含めません。
 
 $$
@@ -340,8 +340,5 @@ $A$ は、確定した葉身 mask の面積 $|L|\,s^2$ か、別に測った葉�
 
 ## 参考文献
 
-- Bühler, J., Rishmawi, L., Pflugfelder, D., Huber, G., Scharr, H., Hülskamp, M., Koornneef, M., Schurr, U., & Jahnke, S. (2015). phenoVein—A tool for leaf vein segmentation and analysis. *Plant Physiology*, 169(4), 2359–2370. <https://doi.org/10.1104/pp.15.00974>
-- Craven, P., & Wahba, G. (1979). Smoothing noisy data with spline functions. *Numerische Mathematik*, 31, 377–403.
-- Dijkstra, E. W. (1959). A note on two problems in connexion with graphs. *Numerische Mathematik*, 1, 269–271.
-- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
-- Sack, L., & Scoffoni, C. (2013). Leaf venation: structure, function, development, evolution, ecology and applications in the past, present and future. *New Phytologist*, 198, 983–1000.
+::: {#refs}
+:::

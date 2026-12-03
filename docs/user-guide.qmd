@@ -193,7 +193,7 @@ saved in `order_labels.endpoint_traces` and restored by `Load Export / Resume`.
 For a single primary, its last confirmed snapped endpoints also guide length
 measurement. Current primary measurement assumes one primary vein.
 This interaction follows the skeleton-guided live-wire example in
-[Bühler et al. (2015), Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3).
+[Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3) of @buhler2015.
 
 ## Leaf area, VLA, and export
 

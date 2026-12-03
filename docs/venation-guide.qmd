@@ -6,7 +6,7 @@ toc-depth: 2
 
 When telling veins apart, it helps to **find the thick framework first and then
 look at the mesh that fills it**. This page is an introductory guide, drawn
-from the *Manual of Leaf Architecture*, for observing leaves of broadleaved
+from the *Manual of Leaf Architecture* [@ellis2009], for observing leaves of broadleaved
 trees with reticulate venation.
 
 Start by keeping two questions apart.
@@ -193,8 +193,6 @@ of this page.
 
 ## Sources and figures
 
-Ellis, B., Daly, D. C., Hickey, L. J., Johnson, K. R., Mitchell, J. D., Wilf, P., & Wing, S. L. (2009). *Manual of Leaf Architecture*. Cornell University Press. [https://doi.org/10.1079/9781845935849.0000](https://doi.org/10.1079/9781845935849.0000).
-
 Page numbers in the text are **printed page numbers of the book**. In the PDF
 consulted, printed p. 47 is page 56 of the PDF. The main sections are: vein
 orders pp. 47–56, 1° vein arrangement pp. 57–60, 2° types pp. 64–72,
@@ -205,3 +203,8 @@ The figures are schematics drawn for this page from the definitions in the
 Manual. They are not reproductions or tracings of the original figures. They
 emphasize the relationships needed for judging and omit some fine veins and
 margin details.
+
+## References
+
+::: {#refs}
+:::

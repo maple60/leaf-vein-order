@@ -472,7 +472,7 @@ maskに切れがある場合、切れ目を自動でつなぎません。`Edit V
 `order_labels.endpoint_traces` に保存し、解析の再開時も引き継ぎます。
 1次脈の測定は従来どおり1本の主脈を前提とし、最後に確定した1°の端点を使います。
 
-この操作は [phenoVein（Bühler et al., 2015）のFig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3)
+この操作は [phenoVein の Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3) [@buhler2015]
 にある、骨格上の始点・終点を指定して二次脈を選ぶlive-wire方式を参考にしています。
 従来の全葉の1°・2°・3°一括推定はUIから外しました。旧計算関数と保存済み解析の互換性は残しています。
 
@@ -552,13 +552,13 @@ Export のたびに `<時刻>_<画像名>_metadata.yaml` を書き出し、同�
 
 ### パス計測（1次・2次）
 
-参考プロトコル（Sack & Scoffoni 2013）では、1次脈と 2次脈は葉全体の画像で segmented line としてなぞり、長さを合計して葉面積で割ります。`vein_paths.py` はこの方法に対応します（今は dock に表示していません）。`Draw Vein Paths` を押すと元画像に `<画像名> vein paths` の Shapes レイヤーができ、path 描画モードになります。クリックで頂点を置き、ダブルクリックで1本を確定します。
+参考プロトコル [@sack2013a] では、1次脈と 2次脈は葉全体の画像で segmented line としてなぞり、長さを合計して葉面積で割ります。`vein_paths.py` はこの方法に対応します（今は dock に表示していません）。`Draw Vein Paths` を押すと元画像に `<画像名> vein paths` の Shapes レイヤーができ、path 描画モードになります。クリックで頂点を置き、ダブルクリックで1本を確定します。
 
 各パスは `order` feature（1 または 2）を持ち、新しいパスには dock で選んだ次数が付きます。既存のパスを選択して次数を切り替えると付け替わり、色（1次 = 赤橙、2次 = 青）も更新されます。長さは頂点間の距離の合計で、校正値は元画像から引き継ぎます。`Export Measurements` で `*_path_measurements.csv`（次数ごとの本数・長さ・VLA）と、全頂点を記録した `*_path_vertices.csv` を書き出します。3次脈は葉全体ではなく矩形の標本領域で測る方法なので、パス計測の対象にしていません。
 
 ### 次数ラベル計測
 
-`widgets/measurement.py` が `order.py` の `measure_order_labels` を呼び、label 1・2・3 をそれぞれ別に骨格化して skan の branch 長を合計します。合算行（`primary_secondary` = 1+2、`major` = 1+2+3）は、単一次数の長さの和です。合併領域を骨格化し直すと次数の境界で骨格が短くなり、major が primary より短くなることがあるためです。major を 1–3 次とする定義は Sack & Scoffoni (2013) に従っています。
+`widgets/measurement.py` が `order.py` の `measure_order_labels` を呼び、label 1・2・3 をそれぞれ別に骨格化して skan の branch 長を合計します。合算行（`primary_secondary` = 1+2、`major` = 1+2+3）は、単一次数の長さの和です。合併領域を骨格化し直すと次数の境界で骨格が短くなり、major が primary より短くなることがあるためです。major を 1–3 次とする定義は @sack2013a に従っています。
 
 葉面積は既定の確認フローでは同じROIの確定葉身マスクから計算します。外部入力は別の選択肢として保持し、明示的に切り替えた場合だけ使います。標本化前の面積は標本の葉脈長と状態が異なり得るため、収縮補正と混同しません。確定マスク選択時には計測済み面積を表示し、外部面積の入力欄と単位欄は非表示にします。外部入力へ切り替えたときだけ入力欄を表示し、値を切り替えの間も保持します。外部値をcm²で入力した場合は100倍してmm²に換算します。VLA は `length_mm / leaf_area_mm2` で、`apply_leaf_area` により長さを保ったまま葉面積だけ差し替えられます。CSV には `leaf_area_source` 列で葉面積の出どころ（`input` または `leaf_mask`）を残します。label 4 のまま残ったピクセルはどの次数にも入らず、結果欄に件数を警告として出します。
 

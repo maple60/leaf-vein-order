@@ -130,7 +130,7 @@ JPEGからTIFFへの変換では、JPEG圧縮で失われた情報は戻らな�
 - 二次脈または三次脈が撮影範囲の端に入ると、葉脈次数を判断する手掛かりになる。二次脈の長さをminorに含めない。
 - minor VLAの分母を測定領域全体とするか、二次脈などの占有面積を除くかを事前に定め、標本間で統一する。
 
-Scoffoni et al.（2011）は、上・中・下の中央付近から各1領域、計3領域（各1.5または6 mm²）を顕微鏡の5×または10×対物レンズで撮影し、細脈の測定値を平均している。
+@scoffoni2011 は、上・中・下の中央付近から各1領域、計3領域（各1.5または6 mm²）を顕微鏡の5×または10×対物レンズで撮影し、細脈の測定値を平均している。
 公開プロトコルでも各1.5 mm²以上の3矩形領域を用い、次数判定のため画像上辺に二次脈または三次脈を含めることを勧めている。
 この方法は顕微鏡画像を前提とし、スキャン画像の解像力不足を指摘している。
 したがって、4800 dpiスキャンをminorの定量に採用するには、最細脈や自由末端の見落としがないか、可能なら同一領域の顕微鏡画像と比較して検証する。
@@ -153,12 +153,17 @@ minorの局所撮影は現段階のMethods文案に含めない。
 
 | 資料 | 関連する方法・仕様 |
 |---|---|
-| [Sack et al.（2012）, Nature Communications](https://www.nature.com/articles/ncomms1835) | 全葉を600〜1200 dpiで取得し、1〜3次脈の形質を測定。minorは顕微鏡画像を使用。 |
-| [Quercus ilexの研究（2014）, Annals of Botany](https://pmc.ncbi.nlm.nih.gov/articles/PMC4111378/) | 透明化・染色葉を1200 dpiで取得し、1〜3次脈の長さからmajor vein densityを算出。 |
-| [Scoffoni et al.（2011）, Plant Physiology](https://sites.lifesci.ucla.edu/eeb-sacklab/wp-content/uploads/sites/71/2016/03/ScoffoniRawlsMcKownCochardSack_2011_PlantPhys.pdf) | majorを1〜3次、minorを4次以上とする定義、minorの3領域測定。 |
+| @sackDevelopmentallyBasedScaling2012 | 全葉を600〜1200 dpiで取得し、1〜3次脈の形質を測定。minorは顕微鏡画像を使用。 |
+| @peguero-pina2014 | 透明化・染色葉を1200 dpiで取得し、1〜3次脈の長さからmajor vein densityを算出。 |
+| @scoffoni2011 | majorを1〜3次、minorを4次以上とする定義、minorの3領域測定。 |
 | [Scoffoni・Sack, Quantifying leaf vein traits](https://prometheusprotocols.net/structure/anatomy-and-microscopy/anatomical-image-analysis/quantifying-leaf-vein-traits/) | 撮影位置、次数判定、占有面積の扱い。 |
 | [GT-X980ユーザーズガイド：フィルムのスキャン](https://download4.epson.biz/sec_pubs/epson_gt-x980/useg/ja/html/sb_1.htm) | 原稿種、フィルムタイプ、色深度などの設定。 |
 | [GT-X980製品情報](https://www.epson.jp/products/scanner/gtx980/) | フィルムホルダー使用時6400 dpi、反射原稿／フィルムエリアガイド使用時4800 dpi。 |
 | [International Color Consortium：プロファイル](https://www.color.org/profile/) | 埋め込みプロファイルによる色データの解釈。 |
 
 資料参照日：2026年11月20日。
+
+## 参考文献
+
+::: {#refs}
+:::
