@@ -72,9 +72,11 @@ def test_dock_shows_the_seven_steps_in_order(widget_flow):
     from qtpy.QtWidgets import QToolButton
 
     flow = widget_flow
-    titles = [
-        section.toggle_button.text()
-        for section in flow.widget._controls.sections.values()
+    sections = flow.widget._controls.sections.values()
+    titles = [section.title for section in sections]
+    # "&" is doubled on the button so Qt shows it instead of hiding it as a shortcut marker.
+    assert [section.toggle_button.text() for section in sections] == [
+        title.replace("&", "&&") for title in titles
     ]
     assert titles == [
         "1. Image & scale",

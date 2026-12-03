@@ -83,7 +83,10 @@ class CollapsibleSection(QWidget):
         self.toggle_button = QToolButton()
         name = key or title.lower().replace(' ', '_')
         self.toggle_button.setObjectName(f"workflow_section_{name}")
-        self.toggle_button.setText(title)
+        self.title = title
+        # Qt reads "&" in button text as a shortcut marker and hides it, so
+        # "1. Image & scale" would show as "1. Image  scale". "&&" shows one "&".
+        self.toggle_button.setText(title.replace("&", "&&"))
         self.toggle_button.setCheckable(True)
         self.toggle_button.setChecked(expanded)
         self.toggle_button.setToolButtonStyle(
