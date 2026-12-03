@@ -24,11 +24,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # For the post-render script that builds the Japanese site (docs/_scripts).
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Setup Quarto
         uses: quarto-dev/quarto-actions/setup@v2
 
+      # Builds the English site (_site/) and then, in post-render, the Japanese site (_site/ja/).
       - name: Render website
-        run: quarto render docs --no-execute
+        run: quarto render docs
 
       - name: Setup Pages
         if: github.event_name != 'pull_request'

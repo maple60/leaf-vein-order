@@ -1,17 +1,21 @@
 <script>
+// Point the navbar's "English" / "日本語" link at the current page in the other language.
+// The English site is at the root and the Japanese site is in ja/, with the same page paths.
+// The site root comes from the quarto:offset meta tag, so this works both on
+// GitHub Pages (served from a subfolder) and in a local preview.
 document.addEventListener("DOMContentLoaded", () => {
   const offset = document.querySelector('meta[name="quarto:offset"]')?.content ?? "./";
-  const root = new URL(offset, window.location.href);
-  const page = window.location.pathname.slice(root.pathname.length);
   const japanese = document.documentElement.lang === "ja";
-  const englishPage = japanese ? page.slice("ja/".length) : page;
-  const relativePage = englishPage || "index.html";
-  for (const link of document.querySelectorAll(".navbar .nav-link")) {
-    const language = { English: "en", 日本語: "ja" }[link.textContent.trim()];
-    if (!language) continue;
-    link.href = new URL((language === "ja" ? "ja/" : "") + relativePage, root);
-    link.lang = language;
-    link.hreflang = language;
+  const root = new URL(offset, window.location.href);
+  const page = window.location.href.slice(root.href.length).split(/[?#]/)[0];
+  const target = new URL((japanese ? "../" : "ja/") + page, root);
+  for (const link of document.querySelectorAll(".navbar-nav .nav-link")) {
+    const text = link.textContent.trim();
+    if (text === "English" || text === "日本語") {
+      link.href = target.href + window.location.hash;
+      link.hreflang = japanese ? "en" : "ja";
+      link.lang = japanese ? "en" : "ja";
+    }
   }
 });
 </script>

@@ -1,11 +1,15 @@
 ---
 title: "Code walkthrough"
+title-ja: "コードの読み方"
 subtitle: "How Leaf Vein Order behaves and how its functions connect"
+subtitle-ja: "Leaf Vein Order の挙動と関数の流れ"
 format:
   html:
     toc: true
     toc-depth: 3
 ---
+
+:::: {.content-visible unless-profile="ja"}
 
 ## Purpose of this note
 
@@ -34,7 +38,7 @@ Not yet handled: OCR or automatic detection of scale bars, multiple ROIs,
 polygon ROIs, saving images, nD stacks, and labels for minor veins (4° and
 higher).
 
-## Feature guide {#feature-guide}
+## Feature guide {anchor="feature-guide"}
 
 ### Three places to look first
 
@@ -266,7 +270,7 @@ during computation is not presented as a saved copy of the current state.
 Updating or zooming display-only layers such as the crosshairs does not count
 as an edit after saving.
 
-## Scale calibration {#calibration-guide}
+## Scale calibration {anchor="calibration-guide"}
 
 Whatever the input method, everything is unified internally as
 `mm_per_pixel`. DPI becomes `25.4 / DPI`, and µm/px is divided by 1000. For a
@@ -449,7 +453,7 @@ rectangle. A shape other than a rectangle produces a warning.
 Nothing is cropped yet at this stage; it only checks whether everything is
 ready.
 
-## When `Add ROI` is pressed {#roi-guide}
+## When `Add ROI` is pressed {anchor="roi-guide"}
 
 Pressing `Add ROI` makes the public method `CropWidget.add_roi()` delegate to
 the cropping in `roi.py`.
@@ -537,7 +541,7 @@ When the crop is remade, the `smoothed_image`, `vein_mask`, and
 remain over the new range. The crop then becomes the active layer and the
 source image is hidden.
 
-## Creating and updating mask layers {#mask-guide}
+## Creating and updating mask layers {anchor="mask-guide"}
 
 Masks are handled by `widgets/mask.py` in explicit steps: `Apply Gaussian`,
 `Apply Otsu`, and `Clean Vein Mask`.
@@ -614,7 +618,7 @@ applied again when a saved analysis is resumed. The number of pixels removed
 outside is kept as `outside_leaf_pixels_removed` in the processing record,
 and the consistency check at export remains.
 
-## Creating the order labels layer {#order-label-guide}
+## Creating the order labels layer {anchor="order-label-guide"}
 
 After the mask has been checked, including by hand, pressing
 `Create Order Labels` makes `widgets/order_labels.py` create an
@@ -655,7 +659,7 @@ Order label values are meant as follows.
 If an order labels layer of the same shape already exists, it is reused and
 what the user painted is not overwritten.
 
-## Painting 1° and 2° veins one at a time {#endpoint-guide}
+## Painting 1° and 2° veins one at a time {anchor="endpoint-guide"}
 
 1. `Create Order Labels` makes all veins Uncertain (purple).
 2. Choose 1° in `Trace as`, press `Mark Start & End`, and click the base and
@@ -711,7 +715,7 @@ earlier whole-leaf assignment of 1°, 2°, and 3° veins was removed from the
 UI; the old calculation functions and compatibility with saved analyses
 remain.
 
-### Smoothing the painted width {#spline-guide}
+### Smoothing the painted width {anchor="spline-guide"}
 
 `Smooth trace width (spline)` is on by default. The radius is estimated
 against the cumulative distance along the centerline with a cubic smoothing
@@ -739,7 +743,7 @@ in its outline do not disappear entirely. Pixels already painted are kept
 even outside a new candidate. To replace a confirmed bump, undo the last
 vein or return the pixels to Uncertain, then confirm again.
 
-## Running the export {#export-guide}
+## Running the export {anchor="export-guide"}
 
 `Export Measurements` runs the export in a separate thread, and napari stays
 usable meanwhile (`widgets/measurement.py`).
@@ -779,7 +783,7 @@ and written out together.
 A mask corrected by hand cannot be reproduced from parameters, so the mask
 itself is also saved as `*_vein_mask.npy`.
 
-## Settings file {#settings-guide}
+## Settings file {anchor="settings-guide"}
 
 The defaults of the inputs are read from a YAML settings file when the
 widget opens (`settings.py`). The repository includes
@@ -813,7 +817,7 @@ recommended values if none exists and opens it, `Reload` applies edits, and
 `Reset to Defaults` restores the recommended file (keeping the old one as
 `*.bak`).
 
-## Measurement and VLA {#measurement-guide}
+## Measurement and VLA {anchor="measurement-guide"}
 
 ### Path measurement (1° and 2°)
 
@@ -976,3 +980,650 @@ need to search a single file from end to end.
 The confirmed leaf mask is saved at export as `*_leaf_mask.npy`. Path
 measurement on whole leaves does not reuse the ROI area automatically; specify
 an external area explicitly.
+
+::::
+
+:::: {.content-visible when-profile="ja"}
+
+## このノートの目的
+
+このノートは、`leaf-vein-order` の現在の実装について、操作からコードをたどるための説明です。最初は次の「機能別の読み取りガイド」を読み、必要な機能の詳細へ進んでください。
+
+このプラグインが今やることは、次の段階に絞られています。
+
+- DPI、µm/px、mm/px、または手動で引いたスケールバー線から、元画像ごとの mm/px を校正する。
+- napari で画像を開き、長方形 ROI を 1 つ描き、`Add ROI` ボタンを押したときだけ、その範囲の切り抜き画像レイヤーを作る。
+- 切り抜き画像に Gaussian smoothing を適用し、Otsu 閾値で葉脈候補の mask Labels レイヤーを作り、形態学的処理と手作業で整える。
+- 確認済みのmaskから次数ラベルを作り、1°・2°は2点指定で1本ずつ半自動で塗る。塗り幅をスプラインで平滑化し、3°や細部は手塗りで修正する。
+- 次数ごとの骨格長と、確定した標本の葉身面積（または明示した外部入力面積）に対する VLA を計算し、export する。
+
+まだ扱わないことは、スケールバーの OCR・自動検出、複数 ROI、ポリゴン ROI、画像の保存、nD stack、minor（4次以上）のラベルです。
+
+## 機能別の読み取りガイド {anchor="feature-guide"}
+
+### 最初に見る3か所
+
+ここでのファイル名は、特記しない限り `src/leaf_vein_order/` からの相対パスです。
+
+1. **画面の部品と並び**は `widgets/controls.py`。
+2. **ボタンと処理の接続**は `widgets/crop_widget.py` の `_connect_signals()`。
+3. **実際の処理**は下表の担当ファイル。画像計算はパッケージ直下、画面・レイヤー操作は `widgets/` に分かれています。
+
+全ファイルを順番に読む必要はありません。例えば塗り幅だけを調べる場合は、
+`endpoint_trace.py` の `_smooth_path_radius()` から読むと範囲を絞れます。
+
+### 各機能で何が変わるか
+
+| 機能 | 入力 → 処理 → 出力 | コードの入口・詳しい説明 |
+|---|---|---|
+| 画像を開く・ROIを切り抜く | 元画像と長方形 → 範囲をsliceへ変換 → crop画像。描いただけでは切り抜かない | `widgets/roi.py` の `prepare_image_layer()` / `add_roi()` → `crop.py`。[ROIの詳細](#roi-guide) |
+| スケール校正 | DPI・画素寸法・バー実長 → mm/pxへ統一 → 各レイヤーのmetadataと表示用バー | `widgets/calibration.py` の `apply_scale()` → `calibration.py`。[校正の詳細](#calibration-guide) |
+| Gaussian・葉身候補 | crop → Gaussianで平滑化 → Otsuで編集用の `leaf_mask` を作る | `widgets/mask.py` の `apply_gaussian_filter()` / `use_otsu_threshold()` → `threshold.py`。[マスク処理](#mask-guide) |
+| 葉身確定・葉脈抽出 | 修正した葉身 → 確定領域をコピーし、その中でOtsu → 葉面積と `vein_mask` | `widgets/mask.py` の `confirm_leaf()` → `threshold.py` の `estimate_vein_threshold()` |
+| 葉脈マスクの整形・修正 | 閾値・形態学的処理・手塗り → 葉脈を追加／削除 → `vein_mask` を更新 | 閾値は `widgets/mask.py` の `update_mask_from_controls()`、整形は `widgets/mask_cleanup.py` の `clean_vein_mask()` |
+| 次数ラベルの準備 | 葉脈マスク → 未確定4で初期化 → `order_labels`。既存の塗り分けは再利用 | `widgets/order_labels.py` の `create_order_labels()`。[次数ラベル](#order-label-guide) |
+| 1°・2°の半自動塗り | 次数と2点 → 骨格上の経路を探索 → 水色の候補。確定ボタンで初めて塗る | `widgets/endpoint_trace.py` → `endpoint_trace.py` の `EndpointTracer.trace()`。[操作の詳細](#endpoint-guide) |
+| 塗り幅の平滑化 | 経路上の半径 → 分岐部の突出を除いてスプライン → 塗り幅。中心線座標は維持 | `endpoint_trace.py` の `_smooth_path_radius()`。[スプラインの詳細](#spline-guide) |
+| 手塗り・取り消し | 手塗りはマスク内の画素を修正。`Undo Last Vein` は直前の半自動塗りを戻す | 手塗りは `CropWidget.edit_order_labels()` → `widgets/order_labels.py`。取り消しは `EndpointTraceWorkflow.undo()` |
+| 計測・保存 | 現在の次数ラベルと葉面積 → 骨格長・VLAを計算 → CSV・NPY・QC画像・YAML | `widgets/measurement.py` の `prepare_export()` → `run_export_job()` → `order.py`。[計測](#measurement-guide)・[出力](#export-guide) |
+| 解析の再開 | 出力フォルダと元画像 → 内容を検証 → レイヤーと操作欄を復元 | `resume.py` の `read_saved_analysis()` → `widgets/resume.py` の `ResumeWorkflow.restore()` |
+| 次の葉へ進む | 現在の画像 → 確認後に関連レイヤーを外す → 次の画像を開ける状態 | `CropWidget.reset_analysis()` → `WorkflowLayers.reset_source()`。保存済みファイルは残る |
+| 既定値・案内表示 | YAMLの既定値を操作欄へ適用。フォリプカは開いた工程の説明を英語または日本語で表示 | 設定は `widgets/settings.py` と `settings.py`。案内は `widgets/assistant.py`。[設定の詳細](#settings-guide) |
+
+### 例：2点指定の機能だけを追う
+
+`widgets/endpoint_trace.py` が「いつ表示・確定するか」、`endpoint_trace.py` が
+「どの経路と幅を求めるか」を担当します。
+
+```{mermaid}
+%%| eval: true
+flowchart TD
+  A["Mark Start & End → mark()"] --> B["Pointsに基部と先端を入れる"]
+  B --> C["Preview → prepare()で入力をコピー"]
+  C --> D["run() → EndpointTracer.trace()で計算"]
+  D --> E["show_preview() → 候補を表示。まだ塗らない"]
+  E --> F["Confirm & Paint → confirm()で再検査"]
+  F --> G["次数ラベルと記録を更新。次の2点へ"]
+```
+
+| 名前 | 入っているもの・役割 | 使うタイミング |
+|---|---|---|
+| `TraceJob` | 計算開始時のmask・ラベル・2点・設定のコピーと対象レイヤーの参照 | プレビュー1回分。途中で入力が変わったかの照合にも使う |
+| `TracedVein` | 中心線座標、塗る領域、経路長、元の半径、推定半径、平滑化の記録 | 計算結果。これだけでは画面上のラベルは変わらない |
+| `pending` | 未確定の `TraceJob` と `TracedVein` | プレビューから確定まで。指定点や平滑化設定の変更で破棄する |
+| `_current()` | 配列・2点・設定・対象レイヤーが開始時の入力と一致するかを検査 | 候補表示時と確定直前。古い候補による上書きを防ぐ |
+| `last_vein` | 直前の半自動塗りで変更した画素と、変更前の値など | `Undo Last Vein` 用。再開後の取り消し履歴としては保存しない |
+| `EndpointTracer` の `mask` / `graph` | 同じマスクで繰り返し使う骨格グラフ | マスクが変わったら作り直す。毎回の骨格化を避ける |
+
+`run()` はワーカースレッドで配列を計算し、`show_preview()` と `confirm()` はGUIスレッドで
+レイヤーを操作します。進捗は `widgets/progress.py` の `ProgressReporter` がQtのsignalで渡します。
+
+### 混同しやすいデータと、今は読まなくてよい処理
+
+- **`leaf_mask`** はVLAの分母になる葉身、**`vein_mask`** は葉脈とみなす領域、**`order_labels`** はその領域に付ける次数です。葉脈の追加・削除と次数の変更は別の操作です。
+- 追跡結果の `length_px` は、その時の経路長の記録です。Exportでは現在の次数ラベルから骨格を作り直して測定するため、塗り領域の修正によって出力長も変わる場合があります。
+- `widgets/layers.py` は「この次数ラベルの元の葉脈マスクはどれか」など、レイヤー同士の対応を持ちます。対応表の一覧は必要になったときに確認すれば十分です。
+- `auto_order.py` の旧一括推定は現在のUIから呼びません。ただし同じファイルの `_VeinGraph`・`_vein_body()` は半自動追跡で、`primary_path_skeleton()` は1°の測定で使います。
+- `widgets/vein_paths.py` / `paths.py` は別方式の手描き折れ線計測です。現在のUIには出していません。2点指定を理解するために先に読む必要はありません。
+- 現行の計算（2段階Otsu、骨格、2点指定の追跡、塗り幅の平滑化、長さ）は [アルゴリズム](../methods/vein-tracing.qmd) にまとめています。旧一括推定の方法と実データでの数値例は [補足資料](../methods/auto-order-archive.qmd) に残しています。
+
+## 実データの編集と出力
+
+- 葉身マスクは明るいシアンで表示します。`Keep largest leaf component` は既定で有効で、最初の候補と確定時に面積最大の連結成分だけを残します。離れた粒子を除きますが、つながった葉柄や異物は手で消してください。分離した葉片も含めたい場合は無効にできます。穴は自動で埋めません。
+- 次数の塗り分け中に葉脈マスクへ戻るには、手順4の `Edit Vein Mask` を押します。消した領域の次数ラベルは消え、追加した葉脈は未確定になります。他の塗り分けは保持します。`Create Order Labels` で塗り分けに戻れます。
+- 紫色の値4は「未確定」であり、4次脈という判定ではありません。現在のUIでは1°・2°を半自動で選び、3°は手塗りします。
+- 葉縁の偽の線は、元画像と比較して `vein_mask` で消します。葉縁を一律に削ると2次脈の先端も消す可能性があるため、自動除去はしていません。
+- 出力は `output/日時_画像名/` に1回分をまとめます。同じ秒の再出力には連番を付けます。枝テーブルには区間ごとの `mean-diameter-mm`、`median-diameter-mm`、`max-diameter-mm`（未校正ならpx）があります。
+- 保存した作業を再開するには、手順1の `Load Export / Resume` で出力フォルダを選びます。旧形式のフォルダに複数回分がある場合は、対応する `*_metadata.yaml` を選びます。3種類のNPY（葉身マスク・葉脈マスク・次数ラベル）とYAMLを一緒に保管し、元のTIFFも残してください。元画像を移動した場合は選び直せます。保存時のマスク・塗り分け・ROI・スケール・葉面積の選択・基部と先端を戻し、手順4から続きを編集できます。Otsuや次数判定は再実行しません。再出力は新しいフォルダに保存します。NPY単体やpath計測だけの出力からは復元できません。
+- 手順7の `Next Leaf / Reset Analysis` は、確認後に現在の画像と派生レイヤーを画面から外します。必要な結果は先にExportしてください。元ファイルと出力済みファイルは残ります。次の画像を開くと新しいROIを作れます。
+- 1次脈は太さ優先の1本の経路で測ります。2次・3次脈は現在も全ての骨格枝を合算するため、ヒゲが残れば長さに含まれます。
+
+## ユーザーから見た流れ
+
+dock は次の7つの手順に番号付きで並び、各手順の先頭に1行の操作説明があります。
+
+| 手順 | dock の表示 | やること |
+|---|---|---|
+| 1 | `1. Image & scale` | 画像を読み込み、スキャン解像度で校正する |
+| 2 | `2. ROI` | 解析する範囲を長方形で選ぶ |
+| 3 | `3. Leaf mask` | 葉のマスクを修正・確定し、葉脈を抽出する |
+| 4 | `4. Vein mask` | 葉脈の閾値調整・整形・手修正を行う |
+| 5 | `5. Paint vein orders` | 葉脈を次数ごとに塗り分ける |
+| 6 | `6. Leaf area & VLA` | 確定したROIの葉身面積を使う。外部面積は明示的に切り替えて入力（VLA は Export 時に計算） |
+| 7 | `7. Export` | 出力先を選んで書き出す |
+
+1次・2次脈のパス計測（`vein_paths.py`）は実装済みですが、今は dock に表示していません。
+
+細かい操作は次の順番になります。
+
+1. napari を起動する。
+2. `Plugins > Leaf Vein Order > Leaf Vein Order` から widget を開く。
+3. napari 標準の方法で葉画像を開く。
+4. DPI、µm/px、mm/px の値を入力して `Apply Scale` を押す。または `Scale bar` を選び、`Draw Scale Bar Line` でバーに線を1本引き、実長を入力して校正する。校正しない場合は pixel 単位のまま続行できる。
+5. プラグインが自動で作った ROI 用 Shapes レイヤーに長方形を 1 つ描く。
+6. `Add ROI` ボタンを押し、切り抜いた Image レイヤーを作る。
+7. `Gaussian sigma` を確認して `Apply Gaussian` を押す。
+8. 平滑化した `smoothed_image` Image レイヤーだけが作られる。
+9. `Apply Otsu` で `leaf_mask` の候補を作る。葉柄・異物・輪郭を手修正し、`Confirm Leaf & Extract Veins` を押すと葉身面積を計算し、その領域内で2段階目のOtsuを実行して `vein_mask` を作る。
+10. 確定・抽出の成功後に `4. Vein mask` が開く。色の付いた画素（黄色）が葉脈。Otsu は少ない側を葉脈として選び、`Invert (dark pixels are vein)` を自動で合わせる。必要なら `Invert` と `Mask threshold` を調整する。変更後、少し待つと同じ mask レイヤーが更新される。
+11. 形態学的処理の値を確認して `Clean Vein Mask` を押す。成功すると手順4を閉じ、手順5を開く。
+12. paint mode の `vein_mask` を手作業で修正する。
+13. mask を確認した後に `Create Order Labels` を押す。
+14. `Trace as` で1°または2°を選び、`Mark Start & End` でその1本の基部と先端をクリックする。`Preview Selected Vein` で水色の候補経路を確認し、`Confirm & Paint` で確定する。確定後は同じ次数のまま次の2点を指定できる。やり直しは `Undo Last Vein`、3°や細部の修正は `Paint as` で行う。
+15. 3°や細部を手塗りする場合は `Paint as` で次数を選び、`Paint / Edit Orders` でブラシに戻る。maskの外は塗られない。ブラシの太さはnapariのlayer controls（左上）で変える。napari側でラベル番号を変えても `Paint as` が追従する。
+16. `6. Leaf area & VLA` では確定時に選ばれる `Confirmed leaf mask (current ROI)` を使う。別途測定した面積を使う場合だけ `External area (manual input)` を選んで入力し、単位（mm² / cm²）を指定する。
+17. `7. Export` の `Export Measurements` を押すと、現在のラベルを計測して出力フォルダに CSV・ラベル（.npy）・QC 画像・branch table を書き出す。出力先の既定は napari を起動したフォルダ直下の `output/` で、`Change...` で変えられる。結果は dock には表示せず、書き出し完了と未分類ピクセルの警告を通知で出す。
+
+dock の各工程は同時に1つだけ開き、`Apply Scale`・`Add ROI`・`Confirm Leaf & Extract Veins` が成功すると次の工程が自動で開く。`Create Order Labels` の後は塗り分けが続くので、手順5は開いたままにする。
+
+重要なのは、各工程がユーザーの操作で明示的に区切られている点です。長方形を描いただけでは crop は作られず、`Apply Gaussian` を押しても `vein_mask` は作られません。`Apply Otsu` は葉身候補だけを作り、葉脈maskは葉身の確定後に作られます。
+
+## 次の操作のナビゲーション
+
+次の操作候補を青い枠・薄い背景色で強調します。点滅は使いません。
+表示の切り替えは `widgets/controls.py` の `recommend()`、判断は
+`widgets/navigation.py` の `WorkflowNavigation.refresh()` にまとめています。
+強調は案内であり、既存のボタンの有効・無効や解析手順の選択は制限しません。
+
+| 状態 | 強調する操作 |
+|---|---|
+| 画像なし | `Load Export / Resume`。新規画像はnapari標準のFile > Open等で開く |
+| 画像読込後 | `Apply Scale` |
+| 校正成功・長方形ROIあり | `Add ROI`。ROIを描く前は描画の説明に従う |
+| 切り抜き後 → Gaussian成功 → 葉身候補あり | `Apply Gaussian` → `Apply Otsu` → `Confirm Leaf & Extract Veins` |
+| 葉脈抽出後 → 整形後 | `Clean Vein Mask` → `Create Order Labels`。整形を省いて進むことも可能 |
+| 次数ラベルあり | `Mark Start & End` と `Paint / Edit Orders` |
+| 点入力中 → 2点が揃う | 点入力の説明 → `Preview Selected Vein` |
+| 有効な候補を表示 | `Confirm & Paint`。プログレス100%だけでは強調しない |
+| 確定後 | 次の2点をクリックする説明 |
+| 次数ラベルがあり、葉面積またはExportの工程を開く | `Export Measurements` |
+| Export成功 → その後に編集 | `Next Leaf / Reset Analysis` → 再び `Export Measurements` |
+
+計算中はボタンの強調を外します。指定点・次数・平滑化設定・マスク・ラベルの変更では
+古い候補の確定を案内せず、必要な段階へ戻します。保存した解析を再開した場合は、
+画像処理を最初から案内せず、塗り分けの案内から再開します。
+
+校正済みかの操作記録と、Export後の編集を検出する版番号は元画像ごとに管理します。
+計算中に編集されたExport結果を、現在の状態を保存したものとして案内しないようにしています。
+十字など表示専用レイヤーの更新・ズームは、保存後の編集として数えません。
+
+## スケール校正 {anchor="calibration-guide"}
+
+どの入力方法でも、内部では `mm_per_pixel` に統一します。DPI の場合は `25.4 / DPI`、µm/px の場合は値を 1000 で割って mm/px に変換します。スケールバー方式では、専用の Shapes レイヤーに引いた2点の線の pixel 長と、入力した実長から mm/px を求めます。線がない、2本以上ある、実長が0以下である場合は校正を確定しません。
+
+確定した値、入力方法、元の入力値と単位は元画像の metadata に保存され、crop、`smoothed_image`、`vein_mask`、`order_labels` に引き継がれます。再校正すると既存の派生レイヤーも更新されます。ステータスには入力方法に関係なく µm/px、mm/px、mm/px から逆算した等価 DPI を併記します。表示座標と ROI の切り抜き計算を壊さないため、napari の layer `scale` 自体は変更しません。
+
+校正を確定すると、画像の左下にマゼンタの表示用スケールバー（`<画像名> 10 mm bar`）を描きます。画像幅の 40% に 10 mm が収まらない小さい画像では、5・2・1 mm、500・200・100 µm の順に短いバーを使います。定規と見比べて校正値が正しいか目で確かめるためのもので、計測には使いません。再校正すると同じレイヤーを更新し、作業中のレイヤー選択は変えません。
+
+校正済みの `skeleton.py` helperには、従来のpx列に加えて長さ・直径・局所座標のmm列が追加されます。未校正なら従来どおりpx列だけです。次数別計測の `order.py` は既存の `pixel_size_mm` 引数で、長さmm、葉面積mm²、VLA（mm mm\(^{-2}\)）を計算します。
+
+## 全体像
+
+napari 上では 1 つの dock widget ですが、実装は人間が担当範囲を追いやすいように責務別に分かれています。
+
+| ファイル | 役割 |
+|---|---|
+| `src/leaf_vein_order/_widget.py` | manifest と既存 import のために `CropWidget` と定数を再公開する入口 |
+| `src/leaf_vein_order/widgets/crop_widget.py` | 1 つの widget を組み立て、signal を接続し、公開メソッドを各担当へ委譲する |
+| `src/leaf_vein_order/widgets/controls.py` | ボタンや入力欄を作り、工程ごとの有効・無効を管理する |
+| `src/leaf_vein_order/widgets/navigation.py` | 現在の解析状態から次の操作候補を選び、ボタンや点入力の説明を強調する |
+| `src/leaf_vein_order/widgets/layers.py` | metadata、レイヤー間の対応、検索、選択、削除を一元管理する |
+| `src/leaf_vein_order/widgets/calibration.py` | 校正UIの操作、スケールバー線、元画像ごとのmetadata反映を担当する |
+| `src/leaf_vein_order/widgets/roi.py` | 画像の検出、ROI Shapes レイヤー、crop の作成を担当する |
+| `src/leaf_vein_order/widgets/mask.py` | Gaussian、Otsu、葉身確定、閾値更新を担当する |
+| `src/leaf_vein_order/widgets/mask_cleanup.py` | 葉脈マスクの明示的な整形を担当する |
+| `src/leaf_vein_order/widgets/leaf_boundary.py` | 葉脈マスクの描画と一括更新を、確定した葉身の内側に制限する |
+| `src/leaf_vein_order/widgets/order_labels.py` | order labels の作成と mask 外への描画防止を担当する |
+| `src/leaf_vein_order/widgets/endpoint_trace.py` | 2点指定・プレビュー・確定・直前の塗りの取り消しを管理する |
+| `src/leaf_vein_order/endpoint_trace.py` | 骨格上の経路探索と、スプラインによる塗り幅の推定を行う |
+| `src/leaf_vein_order/auto_order.py` | 半自動追跡でも使う骨格グラフと脈幅への展開、1°の測定、旧一括推定を含む |
+| `src/leaf_vein_order/widgets/measurement.py` | 配列・診断値・メタデータのsnapshotを作り、測定と出力へ渡す |
+| `src/leaf_vein_order/resume.py` | 保存済みNPY・ROI・元画像を検証し、GUIに依存しないデータとして返す |
+| `src/leaf_vein_order/widgets/resume.py` | 検証済みデータからレイヤー・操作欄・表示を復元する |
+| `src/leaf_vein_order/crop.py` | 画像配列をどこで切るかを計算する |
+| `src/leaf_vein_order/calibration.py` | DPI・直接値・スケールバーを mm/px に変換する |
+| `src/leaf_vein_order/threshold.py` | grayscale 化、Gaussian、閾値、mask cleanup を NumPy 配列に対して計算する |
+| `src/leaf_vein_order/order.py` | order labels の検証、集計、export に使う napari 非依存の処理を置く |
+
+初心者向けに言うと、`_widget.py` は変わらない「玄関」、`crop_widget.py` は全体をつなぐ「進行係」、`widgets/` の残りは工程別の「担当者」です。`crop.py`、`threshold.py`、`order.py` は napari の画面を直接触らない「計算の係」です。
+
+```{mermaid}
+%%| eval: true
+flowchart TD
+  A["ユーザーが napari で画像を開く"] --> B["roi.py が画像を検出"]
+  A -.-> A2["任意: 前後どちらでも scale calibration を確定"]
+  B --> C["ROI Shapes レイヤーを自動作成"]
+  C --> D["長方形描画モードに切り替え"]
+  D --> E["ユーザーが長方形 ROI を描く"]
+  E --> F["roi.py が ROI を確認"]
+  F --> G["ROI が 1 つの長方形か確認"]
+  G --> H["ユーザーが Add ROI を押す"]
+  H --> I["add_roi()"]
+  I --> J["rectangle_to_slices()"]
+  J --> K["crop_to_rectangle()"]
+  K --> L["切り抜き Image レイヤーを作成または更新"]
+  L --> M["ユーザーが Apply Gaussian を押す"]
+  M --> N["smoothed_image だけを作成または更新"]
+  N --> O["ユーザーが Apply Otsu を押す"]
+  O --> O1["leaf_mask を確認・手修正"]
+  O1 --> O2["Confirm Leaf: 葉身面積を計算"]
+  O2 --> P["確定した葉身内でOtsu: vein_maskを作成"]
+  P --> Q["閾値を調整して mask を更新"]
+  Q --> R["ユーザーが Clean Vein Mask を押す"]
+  R --> S["paint mode で手動修正"]
+  S --> T["ユーザーが Create Order Labels を押す"]
+  T --> U["order_labels を作成または再利用"]
+```
+
+## napari への登録
+
+napari は `src/leaf_vein_order/napari.yaml` を読んで、このパッケージの widget を見つけます。
+
+このファイルでは、`leaf_vein_order._widget:CropWidget` が widget として登録されています。つまり napari のメニューからプラグインを開くと、`CropWidget` クラスが作られます。
+
+## 状態とデータの受け渡しを読むときの注意
+
+- **対応表の登録**：`WorkflowLayers.register_leaf()`、`register_smoothed()`、`register_vein_mask()`、`register_order_labels()` で正引きと逆引きを一緒に登録します。名前は利用者が変更できるため、対応表にはレイヤーの `id` を使います。
+- **葉身の確定**：`confirm_leaf_region()` は編集用レイヤーと別のbool配列を保存します。`confirmed_leaf_mask()` は確定フラグに加えて配列の一致も確認します。手描きで葉身が変わったら再確定が必要です。
+- **出力**：`_labels_snapshot()` は配列・診断件数・メタデータを同時に返します。後続処理はそのsnapshotを受け取り、直前の別の測定結果を読みません。`last_label_record` などは互換性用の読み取り口です。
+- **再開**：まずQtを使わない `read_saved_analysis()` で配列・ROI・元画像を検証します。その後 `ResumeWorkflow.restore()` が画像・マスク・次数・操作欄を順に戻します。新規解析と同じ `show_for_painting()` を使って表示をそろえます。
+- **単位**：`*_px` は画素単位、設定の `*_mm` はmm、`rc` は行・列座標、`node_ids` はグラフのノード番号です。`primary_position_index` は主脈の配列添字で、累積距離ではありません。既存の判定式を読む際に区別します。
+
+## `CropWidget` の初期化
+
+`CropWidget` は、napari に渡す 1 つの dock widget です。実際のクラスは `widgets/crop_widget.py` にあり、`_widget.py` は従来と同じ import 先を保つためにそれを再公開します。
+
+作られた直後に、主に次の準備をします。
+
+- napari viewer を `self.viewer` に保存する。
+- `controls.py` でボタン、入力欄、ステータス表示を作る。
+- `layers.py` で scale bar、ROI、crop、smoothed image、mask、order labels の対応関係を管理する。
+- calibration、ROI、mask、order labels の各担当に、共有する controls とレイヤー管理を明示的に渡す。
+- `crop_widget.py` でボタンや Qt signal を各担当の処理へ接続する。
+- 新しく追加された画像と、すでに開かれている画像の両方を ROI 担当に渡す。
+
+`CropWidget` の `add_roi()`、`apply_gaussian_filter()`、`use_otsu_threshold()`、`clean_mask()`、`create_order_labels()` は、既存コードやテストから同じ名前で呼べます。ただし実処理は対応する工程モジュールへ委譲されます。これにより、画面は 1 つのままでも、修正時に読む範囲を絞れます。
+
+## 画像が追加されたとき
+
+画像レイヤーが追加されると、`crop_widget.py` がその event を `roi.py` の画像準備処理へ渡します。
+
+ROI 担当は、次の確認をします。
+
+1. 追加されたレイヤーが napari の `Image` レイヤーか。
+2. その画像が、プラグイン自身が作った crop レイヤーではないか。
+3. すでに ROI レイヤーと結びついている画像ではないか。
+
+この確認を通った画像だけに、ROI 用の `Shapes` レイヤーを作ります。
+
+ROI レイヤーには、metadata として次の情報が入ります。
+
+| metadata | 意味 |
+|---|---|
+| `leaf_vein_order_role = roi_shapes` | この Shapes レイヤーは ROI 用である |
+| `source_image = 元画像名` | どの画像から作られた ROI か |
+
+さらに、`layers.py` のレイヤー管理が、ROI レイヤーと元画像レイヤーの対応を保存します。各工程が個別の対応表を持たないため、派生レイヤーを探す規則や削除する順序を 1 箇所で確認できます。
+
+## ROI が編集されたとき
+
+ユーザーが ROI を描いたり編集したりすると、`roi.py` の ROI 確認処理が呼ばれます。
+
+ここで確認しているのは、主に次の 2 点です。
+
+- ROI が 1 つだけあるか。
+- その ROI が長方形か。
+
+ROI が 0 個、または 2 個以上ある場合は、ステータス表示で「長方形を 1 つだけ描いてください」と案内します。長方形以外の場合は、警告を出します。
+
+ただし、この段階ではまだ画像を切り抜きません。ここでは「準備ができたか」を確認しているだけです。
+
+## `Add ROI` を押したとき {anchor="roi-guide"}
+
+`Add ROI` ボタンを押すと、公開メソッド `CropWidget.add_roi()` が `roi.py` の切り抜き処理へ委譲します。
+
+ROI 担当は、まず次の順番でチェックします。
+
+1. 現在選択されているレイヤーが ROI 用 Shapes レイヤーか。
+2. その ROI レイヤーが元画像と結びついているか。
+3. ROI が 1 つだけか。
+4. ROI が長方形か。
+5. ROI が画像と重なっているか。
+
+すべて通った場合だけ、実際の切り抜き処理に進みます。
+
+切り抜き処理では、`rectangle_to_slices()` と `crop_to_rectangle()` の 2 つを使います。
+
+## `rectangle_to_slices()`
+
+`rectangle_to_slices()` は、ROI の頂点座標を NumPy の `slice` に変換する関数です。
+
+たとえば、長方形 ROI の座標がだいたい次の範囲だったとします。
+
+| 座標 | 値 |
+|---|---|
+| y の最小値 | 1.2 |
+| y の最大値 | 3.7 |
+| x の最小値 | 2.1 |
+| x の最大値 | 4.9 |
+
+この場合、関数は次のように整数の範囲へ変換します。
+
+| 軸 | 変換後 |
+|---|---|
+| y | `slice(1, 4)` |
+| x | `slice(2, 5)` |
+
+最小値側は `floor` で下に丸め、最大値側は `ceil` で上に丸めます。これにより、ROI に含まれる画素を取りこぼしにくくしています。
+
+また、ROI が画像の外にはみ出している場合は、画像の範囲内に切り詰めます。完全に画像と重ならない場合は、エラーにします。
+
+対応している画像は、現在の MVP では次の 2 種類です。
+
+- 2D grayscale image
+- 2D RGB/RGBA image
+
+## `crop_to_rectangle()`
+
+`crop_to_rectangle()` は、実際に画像配列を切り抜く関数です。
+
+内部では、まず `rectangle_to_slices()` を呼び出して、切り抜く y 範囲と x 範囲を決めます。その後、画像が 2D なら次のように切ります。
+
+```python
+image_array[y_slice, x_slice]
+```
+
+RGB/RGBA のように最後の軸が色チャンネルの場合は、色チャンネルを残すために次のように切ります。
+
+```python
+image_array[y_slice, x_slice, :]
+```
+
+戻り値は `.copy()` された配列です。これは、元画像の一部を参照するのではなく、切り抜き画像として独立したデータにするためです。
+
+## crop レイヤーの作成と更新
+
+ROI 担当は、切り抜いた画像を napari の Image レイヤーとして追加します。
+
+新規作成時には、次の情報を指定します。
+
+- レイヤー名は `元画像名 ROI`
+- RGB/RGBA 画像なら `rgb=True`
+- `translate` に ROI の左上位置を入れる
+- metadata に crop レイヤーであることを記録する
+
+`translate` を設定する理由は、切り抜き画像を元画像上の ROI 位置に重ねて表示しやすくするためです。
+
+同じ ROI レイヤーからすでに crop レイヤーが作られている場合は、新しいレイヤーを増やさず、既存レイヤーの `data` と `translate` を更新します。
+
+crop を作り直した場合は、古い crop から派生した `smoothed_image`、`vein_mask`、`order_labels` を削除します。新しい範囲に古い解析結果が残らないようにするためです。その後、crop を active layer にし、元画像を非表示にします。
+
+## mask レイヤーの作成と更新 {anchor="mask-guide"}
+
+mask 処理は `widgets/mask.py` が担当し、`Apply Gaussian`、`Apply Otsu`、`Clean Vein Mask` という明示的な工程に分かれています。
+
+`Apply Gaussian` は、現在の crop Image レイヤーに `threshold.py` の `smooth_image()` を適用し、`smoothed_image` Image レイヤーだけを作成または更新します。この時点では `vein_mask` を作りません。Gaussian sigma の初期値は 1 で、必要に応じて実行前に変更できます。
+
+`Apply Otsu` は、平滑化済み画像に `estimate_leaf_mask()` を適用し、1段階目の葉身候補を編集可能な `leaf_mask` Labelsとして表示します。
+
+- `ROI includes background (paper)` が有効なら、ROIの縁に多く、その大部分が縁につながるクラスを背景とみなします。
+- 背景を検出できない場合、または背景除外がオフの場合は、ROI全体を候補として表示します。局所ROIの面積を全葉面積とは扱いません。
+- 葉柄や異物を消し、輪郭や穴の扱いを確認して `Confirm Leaf & Extract Veins` を押します。確定したマスクの画素数に校正値（mm/px）の二乗を掛けて面積を求め、同じマスク内で `estimate_vein_threshold(..., leaf_mask=...)` を実行します。
+- 少ない側のクラスを葉脈として `Invert` を合わせ、`vein_mask` を作ります。葉身マスクは非表示にして残します。未校正の場合は面積をpx²で表示し、物理単位のVLAは求めません。
+
+確定後に葉身を変更した場合、再確定するまで閾値による再抽出と測定・Exportを止めます。再確定では既存の葉脈maskと次数ラベルを置き換えるため、手修正が失われることを確認するダイアログを表示します。ROIを再作成すると葉身の確定状態も解除されます。校正を変更した場合は新しい値で面積を計算します。
+
+葉身候補の穴は自動では埋めません。実際の欠損か、背景に似た染色むらかを確認して手修正します。
+
+`Invert threshold` が有効な場合は、閾値以下の画素を 1 として扱います。これは、葉脈が背景より暗い画像で使う想定です。
+
+一度 `Confirm Leaf & Extract Veins` を実行した後は、閾値入力欄、slider、`Invert threshold` の変更に応じて同じ mask を更新します。連続した UI signal ごとに重い処理を繰り返さないよう、短い待ち時間を置く single-shot timer で更新をまとめます。この timer にも「葉身確定済み」の確認があり、control の初期化や `Apply Gaussian` だけで mask が作られることを防ぎます。
+
+mask は napari の Labels レイヤーとして作られます。レイヤー名は `vein_mask` です。同じ crop レイヤーからすでに mask が作られている場合は、新しいレイヤーを増やさず、既存 mask レイヤーの `data` と `translate` を更新します。
+
+`Clean Vein Mask` は、small object removal、hole filling、closing、opening の設定を `postprocess_mask()` に渡し、現在の mask を明示的に整えます。入力欄は従来どおり整数pxですが、校正済み画像では small object と hole の面積をmm²、closing と opening の半径をµmまたはmmでラベルに併記します。値の変更、再校正、別画像への切り替えに応じて換算表示も更新されます。未校正画像ではpxだけを表示します。cleanup 後は自動の閾値更新を止め、`vein_mask` を active な paint mode に保ちます。これにより、その後の手作業による修正が遅延 timer で上書きされません。
+
+### 葉脈マスクの編集範囲
+
+`widgets/leaf_boundary.py` の `LeafBoundary` が、葉脈マスクを確定した葉身の内側に保ちます。
+ブラシ・塗りつぶしは書き込み前に範囲を絞り、配列の一括代入やUndoで範囲外の画素が
+入った場合は更新イベントで外側を0にします。内側の塗り分けは保ち、消えた葉脈に対応する
+次数ラベルだけを既存の同期処理で除きます。消去操作は葉身の外側でも可能です。
+
+境界には `WorkflowLayers.leaf_masks` の確定時のコピーを使います。編集中の `leaf_mask` を
+そのまま参照して塗り分けを削らないためです。葉身の修正は、従来どおり再確定が必要です。
+保存済み解析の再開時にも同じ制限を付け直します。範囲外を除去した件数は
+`outside_leaf_pixels_removed` として処理記録に残します。Export時の整合性検査も維持します。
+
+## order labels レイヤーの作成 {anchor="order-label-guide"}
+
+手作業を含む mask の確認が終わった後に `Create Order Labels` を押すと、`widgets/order_labels.py` が現在の `vein_mask` と同じ shape の `order_labels` Labels レイヤーを作ります。現在の widget フローでは、この操作時に skeleton レイヤーは作りません。
+
+作成後は `vein_mask` を非表示にし、`order_labels` を active な paint mode にします。order labels への描画は確認済み mask の対象領域内だけに制限され、mask が後から変わった場合も領域外のラベルを 0 に戻します。
+
+`vein_mask` は 1 = 葉脈（黄色、不透明度 0.5）、0 = 背景（透明）です。status 行に葉脈として塗られた割合を出し、45% を超えると葉身や背景を選んでいる疑いがあると知らせます。mask を手で直すときは label 1 で塗ると葉脈を足し、消しゴム（label 0）で葉脈を消せます。order labels は `vein_mask > 0` の領域を分類対象とし、作成時にはその領域を label 4（uncertain）で初期化します。order labels を作った後に mask を直すと、mask から消えた部分のラベルは 0 に戻り、mask に足した部分は label 4（uncertain）になります。Export では order labels を `vein_mask` と照合し、mask にあるのに次数が 0 の画素があれば警告します。描画制限と後からの clipping も同じ条件を使うため、mask の値の向きを変更するときは `order_labels.py` 側も一緒に確認する必要があります。
+
+葉脈が前景なので、`Clean Vein Mask` の「Small object area」は小さな葉脈の断片を、「Maximum hole area」は葉脈の内側の小さな穴を対象にします。穴埋めを大きくすると小さな網目（areole）まで潰れるため、既定値は 50 px にしています。
+
+order labels の値は、次の用途を想定しています。
+
+| label | 意味 |
+|---|---|
+| 0 | 背景または分類対象外 |
+| 1 | primary |
+| 2 | secondary |
+| 3 | tertiary |
+| 4 | uncertain / 未分類 |
+
+同じ shape の order labels レイヤーがすでにある場合は、ユーザーが手で塗った内容を上書きせず、そのレイヤーを再利用します。
+
+## 1次・2次脈を1本ずつ半自動で塗る {anchor="endpoint-guide"}
+
+1. `Create Order Labels` で葉脈を未確定（紫）にする。
+2. `Trace as` で1°を選び、`Mark Start & End` を押して主脈の基部と先端をクリックする。
+3. `Preview Selected Vein` で水色の候補を表示する。この時点では次数ラベルを変更しない。
+4. 経路を確認し、`Confirm & Paint` で脈幅まで塗る。指定点はクリアされ、次の2点を指定できる。
+5. `Trace as` を2°に切り替え、主脈から分岐する付け根と先端を指定して繰り返す。
+6. `Undo Last Vein` で直前の1本を戻す。3°や細部は `Paint as` で次数を選び、`Paint / Edit Orders` で手塗りに戻る。
+
+2点を置くと点レイヤーは `Move Camera` へ切り替わり、ドラッグで表示位置を動かせます。
+端点を動かす場合はnapari左側の `Select Points` を選びます。マーカーは赤い四隅の括弧と、
+中央の長さ12pxの細い十字です。四隅の括弧が作る正方形は、ズームによらず画面上で一辺24pxに保たれ、
+同じ大きさの正方形が点を選択できる範囲になります。正方形の内側をクリックすれば端点を選んでドラッグできます。
+選択中の端点は四隅の線が太くなり、中央の十字は細いままです。どの線にも、見やすくするための黒い縁があります。
+線の長さと太さを画面基準で指定するため、表示専用のShapes層 `endpoint crosshairs` に線分を描きます。
+実際の端点座標は従来どおりPoints層で管理し、表示用の線は測定に使いません。
+連続クリックなどで3点目以降が入った場合は最初の2点を保持し、余分な点だけを取り除きます。
+最初から指定し直すには `Mark Start & End` を押します。確定後は指定点をクリアし、次の2点を追加できる状態へ戻ります。
+この点数の整理はnapariの点更新が完了した後に行い、更新イベント内での再帰を防いでいます。
+
+`endpoint_trace.py` は葉脈maskの骨格をグラフにし、長さ÷直径²をコストとする
+最短経路を追跡します。初回の骨格・グラフは別スレッドで作り、maskが同じ間は再利用します。
+2°の追跡では既存の1°ラベルを保護し、主脈を長く経由する迂回を制限します。
+
+maskに切れがある場合、切れ目を自動でつなぎません。`Edit Vein Mask` で修正し、
+`Create Order Labels` で戻ってプレビューし直してください。プレビュー後にmask・次数ラベル・
+指定点・選択次数が変わると、その候補の確定はできません。
+取り消しも、対象の画素が後から編集されていたりmaskが変わっていたりする場合は適用しません。
+
+確定した次数、クリック位置、骨格へ合わせた端点、経路長、maskのSHA-256を
+`order_labels.endpoint_traces` に保存し、解析の再開時も引き継ぎます。
+1次脈の測定は従来どおり1本の主脈を前提とし、最後に確定した1°の端点を使います。
+
+この操作は [phenoVein の Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3) [@buhler2015]
+にある、骨格上の始点・終点を指定して二次脈を選ぶlive-wire方式を参考にしています。
+従来の全葉の1°・2°・3°一括推定はUIから外しました。旧計算関数と保存済み解析の互換性は残しています。
+
+### 塗り幅の平滑化 {anchor="spline-guide"}
+
+`Smooth trace width (spline)` は既定でONです。中心線に沿う累積距離に対して半径を
+3次平滑化スプラインで推定し、平滑度はGCVで選びます。分岐の近くで局所中央値より
+突出する半径を除外してから当てはめ、分岐部のこぶを抑えます。中心線は動かさず、
+単調減少も強制しないため、緩やかな太りや先端への細まりは残します。
+
+長い経路では最大512点を等距離で評価し、典型的な半径で距離を規格化します。
+分岐近傍の判定はその場所の半径の2倍以内、突出の判定は局所中央値に対して
+`max(0.5 px, 5%)` を超える増加です。推定半径は採用した観測半径の範囲に制限し、
+端点側の除外区間では外挿せず最寄りの採用値で延長します。
+
+短くて5点未満の経路や採用点が足りない経路は元の半径を使います。数値的に
+スプラインが求まらない場合は採用値の線形補間に戻ります。実際の処理・除外点数・
+設定値は各トレースの `width_smoothing` に保存し、再開時は最後のON/OFFを戻します。
+
+ON/OFFを変えたら `Preview Selected Vein` を押し直して、確定前に比較してください。
+塗りは元の `vein_mask` 内に制限するため、その輪郭の凹凸が完全になくなるわけではありません。
+既に塗った画素は新しい候補の外でも保持されます。確定済みのこぶを置き換える場合は、
+直前の塗りを取り消すか、対象をUncertainへ戻してから再確定してください。
+
+## Export の実行 {anchor="export-guide"}
+
+`Export Measurements` ボタンは書き出しを別スレッドで実行し、その間も napari を操作できます（`widgets/measurement.py`）。
+
+1. `prepare_export()` がメインスレッドでレイヤーと入力欄を読み、ラベル・mask・元画像のコピーを `ExportJob` にまとめる。
+2. `run_export_job()` が別スレッドで骨格化、長さの計測、ファイル書き出しを行う。napari のレイヤーや Qt には触れない。
+3. 終わったら通知を出し、ボタンを元に戻す。
+
+3200 dpi の葉全体（約 3,900 × 8,400 px）では計測と骨格の表で約 30 秒かかります。葉身全体が mask になっていた場合は骨格化に3分以上かかっていました。直径は `distance_transform_edt` で求めます（`medial_axis` と同じ「背景までの距離」で、より速い）。
+
+## 再現性のためのメタデータ
+
+Export のたびに `<時刻>_<画像名>_metadata.yaml` を書き出し、同じ Export のファイルには同じ接頭辞を付けます。設定ファイルは「既定値」にすぎず、実際にはスライダーで閾値を動かしたり、mask を手で直したりするため、各工程で**実際に使った値**をレイヤーの metadata に記録しておき、それをまとめて書き出します。
+
+| 項目 | 内容 |
+|---|---|
+| `source_image` | 元画像のパス、SHA-256、shape |
+| `calibration` | mm/px、校正方法、入力値と単位 |
+| `leaf_area` | 確定マスク由来なら画素数・SHA-256・標本状態・ROI範囲・mm²、外部入力なら入力値・単位・mm² |
+| `order_labels.processing` | ROI 範囲、Gaussian sigma、Otsu 値、最終閾値と invert、Clean Vein Mask の全実行（各回の値と、その前に手修正があったか） |
+| `mask_edited_by_hand_after_last_step` | 最後の自動処理の後に mask を手で直したか（内容のハッシュで判定） |
+| `label_pixel_counts` ほか | 次数ごとの画素数、未分類・次数なしの画素数 |
+| `vein_paths` | 次数ごとのパス本数 |
+| `settings` | 使っていた設定ファイルと、その時点の既定値 |
+| `software` | Python と主要パッケージのバージョン |
+
+手で直した mask はパラメータからは再現できないため、`*_vein_mask.npy` として mask 自体も保存します。
+
+## 設定ファイル {anchor="settings-guide"}
+
+各入力欄の既定値は、widget を開いたときに YAML の設定ファイルから読み込みます（`settings.py`）。リポジトリには推奨値を書いた `leaf_vein_order.example.yaml` が入っています。
+
+- リポジトリのフォルダで napari を起動し、`leaf_vein_order.yaml` がなければ、example をコピーして作ります。値を変えたいときはこの `leaf_vein_order.yaml` を編集します。
+- `leaf_vein_order.yaml` は git の管理外なので、自分の値がコミットされたり、更新とぶつかったりしません。
+- 推奨値に戻したいときは、example を `leaf_vein_order.yaml` に上書きコピーします（`Reset to Defaults` でも同じ）。
+- 別のフォルダから起動したときは、ユーザーごとの `config.yaml` を使います。
+
+使っているファイルの場所は `Settings` セクションに表示されます。
+
+| キー | 推奨値 | 内容 |
+|---|---|---|
+| `display.language` | `en` | ガイドの言語（`en` または `ja`）。`Settings` セクションの **Guide language** で選ぶとここに保存される |
+| `calibration.method` / `value` | `dpi` / 1200 | 校正方法と値。2次脈の太さを測れる解像度を推奨値にしている |
+| `scale_bar.length_mm` | 10 | Apply Scale 後に描く表示用バーの長さ |
+| `mask.gaussian_sigma` / `invert_threshold` | 1.0 / false | 平滑化と閾値の向き（向きは Apply Otsu が自動で上書き） |
+| `mask.exclude_background` | true | ROI に葉の周りの背景が含まれる前提で、2段階の Otsu を使う |
+| `cleanup.*` | 100 / 50 / 1 / 0 px | 葉脈片の除去、穴埋め、closing、opening |
+| `measurement.leaf_area_unit` / `output_dir` | `mm2` / `output` | 葉面積の単位と出力先（相対パスは起動フォルダ基準） |
+
+ファイルに書いたキーだけが推奨値を上書きします。書いていないキーや不正な値は推奨値に戻り、不正な値には警告を出します。`Open Settings File` はファイルがなければ推奨値入りのコメント付きファイルを作って開き、`Reload` で編集を反映し、`Reset to Defaults` で推奨値のファイルに戻します（元のファイルは `*.bak` に残す）。
+
+## 計測と VLA {anchor="measurement-guide"}
+
+### パス計測（1次・2次）
+
+参考プロトコル [@sack2013a] では、1次脈と 2次脈は葉全体の画像で segmented line としてなぞり、長さを合計して葉面積で割ります。`vein_paths.py` はこの方法に対応します（今は dock に表示していません）。`Draw Vein Paths` を押すと元画像に `<画像名> vein paths` の Shapes レイヤーができ、path 描画モードになります。クリックで頂点を置き、ダブルクリックで1本を確定します。
+
+各パスは `order` feature（1 または 2）を持ち、新しいパスには dock で選んだ次数が付きます。既存のパスを選択して次数を切り替えると付け替わり、色（1次 = 赤橙、2次 = 青）も更新されます。長さは頂点間の距離の合計で、校正値は元画像から引き継ぎます。`Export Measurements` で `*_path_measurements.csv`（次数ごとの本数・長さ・VLA）と、全頂点を記録した `*_path_vertices.csv` を書き出します。3次脈は葉全体ではなく矩形の標本領域で測る方法なので、パス計測の対象にしていません。
+
+### 次数ラベル計測
+
+`widgets/measurement.py` が `order.py` の `measure_order_labels` を呼び、label 1・2・3 をそれぞれ別に骨格化して skan の branch 長を合計します。合算行（`primary_secondary` = 1+2、`major` = 1+2+3）は、単一次数の長さの和です。合併領域を骨格化し直すと次数の境界で骨格が短くなり、major が primary より短くなることがあるためです。major を 1–3 次とする定義は @sack2013a に従っています。
+
+葉面積は既定の確認フローでは同じROIの確定葉身マスクから計算します。外部入力は別の選択肢として保持し、明示的に切り替えた場合だけ使います。標本化前の面積は標本の葉脈長と状態が異なり得るため、収縮補正と混同しません。確定マスク選択時には計測済み面積を表示し、外部面積の入力欄と単位欄は非表示にします。外部入力へ切り替えたときだけ入力欄を表示し、値を切り替えの間も保持します。外部値をcm²で入力した場合は100倍してmm²に換算します。VLA は `length_mm / leaf_area_mm2` で、`apply_leaf_area` により長さを保ったまま葉面積だけ差し替えられます。CSV には `leaf_area_source` 列で葉面積の出どころ（`input` または `leaf_mask`）を残します。label 4 のまま残ったピクセルはどの次数にも入らず、結果欄に件数を警告として出します。
+
+## エラーや警告になる例
+
+次の場合は、切り抜き処理に進まず、警告またはエラーになります。
+
+| 状況 | 理由 |
+|---|---|
+| 校正値が0以下、NaN、inf | 実単位へ安全に換算できない |
+| スケールバー線がない、または2本以上ある | どの線長を使うか決められない |
+| ROI レイヤー以外を選択している | どの ROI を使うか分からない |
+| ROI が 0 個 | 切り抜く範囲がない |
+| ROI が 2 個以上 | MVP では 1 個だけ対応 |
+| ROI が長方形ではない | MVP では rectangle のみ対応 |
+| ROI が画像と重ならない | 切り抜ける画素がない |
+| 画像が 2D grayscale または RGB/RGBA ではない | MVP の対応範囲外 |
+| crop レイヤーがまだない状態で `Apply Gaussian` を押す | 平滑化する画像がない |
+| `Apply Gaussian` 前 | `Apply Otsu` control がまだ無効になっている |
+| `vein_mask` 作成前に `Clean Vein Mask` または `Create Order Labels` を押す | 処理対象の mask がない |
+| crop 画像に NaN や inf が含まれる | 閾値計算が信用できない |
+
+## テストで確認していること
+
+`tests/test_calibration.py` では、DPI・µm/px・mm/px・手動スケールバーからの換算、無効値の拒否、校正metadataだけを派生レイヤー用にコピーできることを確認しています。
+
+`tests/test_crop.py` では、napari に依存しない切り抜き計算を確認しています。
+
+- 小数座標が `floor` と `ceil` で正しく slice になること。
+- 画像外にはみ出た ROI が画像範囲に切り詰められること。
+- RGB 画像の色チャンネルが保たれること。
+- 空の ROI や画像外 ROI がエラーになること。
+- 未対応の画像 shape がエラーになること。
+
+`tests/test_threshold.py` では、napari に依存しない二値化計算を確認しています。
+
+- grayscale 画像をそのまま float の 2D 配列として扱えること。
+- RGB/RGBA 画像を grayscale に変換できること。
+- Gaussian smoothing が入力と同じ shape の 2D 画像を返すこと。
+- 手動閾値で明るい前景と暗い前景の両方を mask にできること。
+- Otsu 閾値が単純な二峰性画像を分けられること。
+- small object removal、hole filling、closing、opening で mask を整えられること。
+- 未対応の画像 shape がエラーになること。
+
+手動分類の開始時には骨格レイヤーを追加しませんが、自動次数判定とExportの内部では骨格化を行います。独立した計算helperは `tests/test_skeleton.py` で確認しています。
+
+- 2D mask から骨格画像を作れること。
+- Labels 形式の整数 mask でも、0 より大きい画素を前景として扱うこと。
+- 空 mask や 2D 以外の入力がエラーになること。
+- 校正値を渡すと既存px列を変えずに長さ・直径・局所座標のmm列が追加されること。
+
+`tests/test_widget_import.py` は公開importの互換性を確認します。操作のテストは `test_widget_controls.py`、`test_widget_calibration.py`、`test_widget_masks.py`、`test_widget_order_labels.py`、`test_widget_export.py`、`test_widget_resume.py` に分けています。共通のviewer fixtureは `tests/conftest.py`、工程を進める補助関数は `tests/widget_helpers.py` にあります。
+
+- `Add ROI` 後に crop が active になり、元画像が非表示になること。
+- `Apply Gaussian` では `smoothed_image` だけが作られ、`vein_mask` はまだ存在しないこと。
+- `Apply Otsu` では葉身候補だけが作られ、葉身の確定後に葉脈maskが作られて閾値UIで更新できること。
+- `Clean Vein Mask` 後も mask が active な paint mode に保たれること。
+- order labels が mask 外に描けず、既存の手動ラベルが再作成時に上書きされないこと。
+- ROI を切り直すと古い派生レイヤーが削除されること。
+- 数値入力と手動スケールバーの校正値が派生レイヤーへ継承され、再校正で置き換わること。
+
+## 開発時に見る順番
+
+まず [機能別の読み取りガイド](#feature-guide) から調べたい機能を選んでください。
+以下は全体を詳しく読む場合の順番です。
+
+1. `README.md` でユーザー操作を確認する。
+2. `src/leaf_vein_order/napari.yaml` で widget 登録を確認する。
+3. `src/leaf_vein_order/_widget.py` で互換用の公開入口を確認する。
+4. `widgets/crop_widget.py` で 1 つの widget の組み立て、signal 接続、各工程への委譲を見る。
+5. `widgets/controls.py` で UI 部品と有効・無効の切り替えを見る。
+6. `widgets/layers.py` で metadata、レイヤー間の対応、active/visible、削除の規則を見る。
+7. `widgets/calibration.py` と `calibration.py` で校正UI、metadata、mm/px換算を見る。
+8. `widgets/roi.py` と `crop.py` で画像追加、ROI 編集、切り抜き処理を見る。
+9. `widgets/mask.py` と `threshold.py` で Gaussian、Otsu、timer、cleanup の流れを見る。
+10. `widgets/order_labels.py` で order labels の作成と描画制限を見て、必要なら `order.py` で検証、集計、export 処理を見る。
+    2点指定は `widgets/endpoint_trace.py`、経路と塗り幅の計算は `endpoint_trace.py` を読む。
+11. `widgets/measurement.py` で、GUI上の配列・診断値・メタデータを `LabelsSnapshot` にコピーし、バックグラウンドで出力する流れを見る。
+12. `resume.py` で保存ファイルの検証、`widgets/resume.py` の `ResumeWorkflow` でレイヤー・操作欄・表示の復元を見る。
+13. 機能別の `tests/test_widget_*.py` で、それぞれの操作と保存・再開が接続されていることを確認する。
+
+## まとめ
+
+現在の実装は、ROI指定、校正、葉身の確定、葉脈maskの編集、次数の塗り分け、長さ・VLAの計算、保存した解析の再開までを扱います。人がマスクと次数を確認する工程を含むため、自動判定の結果も確認してから測定に使います。
+
+設計上は、napari 依存の処理も UI、レイヤー管理、ROI、mask、order labels に分かれ、NumPy ベースの計算処理とも分離されています。manifest 互換性は `_widget.py`、widget 全体の接続は `crop_widget.py`、個々の工程は対応する担当モジュールから読み始めればよく、1 ファイルの内部を端から探す必要はありません。
+
+確定葉身マスクはExport時に `*_leaf_mask.npy` として保存します。全葉のpath計測にはROI面積を自動流用せず、外部面積を明示的に指定します。
+
+::::

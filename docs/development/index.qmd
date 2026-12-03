@@ -1,6 +1,9 @@
 ---
 title: "Development"
+title-ja: "開発"
 ---
+
+:::: {.content-visible unless-profile="ja"}
 
 ## Setup
 
@@ -87,15 +90,27 @@ executable when that folder is writable, otherwise in
 
 ## Documentation
 
-The documentation site is a Quarto website in `docs/`. English pages live in
-`docs/` and Japanese pages in `docs/ja/` with the same file names; the
-**English** / **日本語** links in the navigation bar switch to the same page in
-the other language. Figures shared by both languages are in `docs/figures/`,
-and figures with text have `en/` and `ja/` versions. Preview the site with:
+The documentation site is a Quarto website in `docs/`. Each page is one qmd
+file holding both languages: the English text goes in a
+`::: {.content-visible unless-profile="ja"}` block and the Japanese text in a
+`::: {.content-visible when-profile="ja"}` block. Give the Japanese title as
+`title-ja` (and `subtitle-ja`) in the front matter. For a heading id that both
+languages share, write `{anchor="name"}` instead of `{#name}`, which would give
+both headings the same id.
+
+The English site is built at the root and the Japanese site in `ja/` with the
+`en` and `ja` profiles (`_quarto-en.yml`, `_quarto-ja.yml`). Rendering the
+whole site builds both; the **English** / **日本語** links in the navigation bar
+switch to the same page in the other language. Figures shared by both
+languages are in `docs/figures/`, and figures with text have `en/` and `ja/`
+versions.
 
 ```powershell
-quarto preview docs
+quarto render docs
 ```
+
+`quarto preview docs` previews the English site; add `--profile ja` to preview
+the Japanese site.
 
 Code cells are not executed when rendering (`execute: eval: false`), except
 Mermaid diagrams, which set `%%| eval: true`. The figures of the vein-tracing
@@ -106,3 +121,121 @@ uv run python docs/scripts/endpoint_trace_figures.py
 ```
 
 When a page changes, update its counterpart in the other language too.
+
+::::
+
+:::: {.content-visible when-profile="ja"}
+
+## セットアップ
+
+プロジェクト、開発用ツール、ローカルの Qt バックエンドをインストールします。
+
+```powershell
+uv sync
+```
+
+`PyQt6` は開発用の依存グループに入っているので、ローカル開発で
+`uv pip install PyQt6` を別に実行する必要はありません。
+
+napari を起動します。
+
+```powershell
+uv run napari
+```
+
+続いて、次のメニューから widget を開きます。
+
+```text
+Plugins > Leaf Vein Order > Leaf Vein Order
+```
+
+## テストの実行
+
+```powershell
+uv run pytest
+```
+
+GUI のテストは機能ごとに `tests/test_widget_*.py` に分けています。共通の viewer
+fixture は `tests/conftest.py`、工程を進める明示的な手順は
+`tests/widget_helpers.py` にあります。純粋な計算と Export の読み込みのテストは、
+GUI のテストとは分けています。
+
+## コードの読み方と保守
+
+機能ごとの入出力と読むべき関数は、[機能別の読み取りガイド](code-walkthrough.qmd#feature-guide)
+から始めてください。
+
+ボタンを押したときの流れは、`widgets/crop_widget.py` の `_connect_signals()` から
+たどります。widget は各工程の処理を組み立てて操作と接続し、画像の計算はパッケージ
+直下のモジュールにあります。
+
+| 担当 | 主なファイル |
+|---|---|
+| 操作欄とレイアウト | `widgets/controls.py` |
+| ROI、マスク、塗り分け | `widgets/roi.py`、`widgets/mask.py`、`widgets/order_labels.py` |
+| レイヤーの所有関係と確定状態 | `widgets/layers.py` |
+| Qt を使わない数値計算 | `calibration.py`、`threshold.py`、`skeleton.py`、`order.py`、`auto_order.py` |
+| Export の snapshot とバックグラウンドでの書き出し | `widgets/measurement.py` |
+| Export の検証と viewer の復元 | `resume.py`、`widgets/resume.py` |
+
+`WorkflowLayers.register_*()` は、レイヤーの正引きと逆引きの対応を一緒に更新します。
+確定した葉身マスクは別のコピーで、後から編集すると再確定するまで無効になります。
+レイヤー操作を変えるときは、この区別を保ってください。
+
+Export では、GUI が配列・診断値・メタデータを1つの `LabelsSnapshot` にまとめます。
+バックグラウンドの書き出しは、表示中のレイヤーや直前の測定結果ではなく、この
+snapshot を使います。再開時は、`ResumeWorkflow` がレイヤー・操作欄・標準の塗り分け
+表示を戻す前に、`SavedAnalysis` を検証します。編集・計測・復元の責任をそれぞれ
+見えるように分けるためです。
+
+座標は `(行, 列)` で、`_px` で終わる距離は画素、`_mm` で終わるパラメータはミリメートル、
+`node_ids` はグラフのノード番号です。既存のアルゴリズムが使う
+`primary_position_index` は経路の配列の添字で、累積の物理距離ではありません。
+アルゴリズムを編集するときは、名前とコメントでこの区別を保ってください。
+
+## スタンドアロン版のビルド
+
+`.github/workflows/release-standalone.yml` は、`main` への push のたびに PyInstaller
+（`build.spec`）で Windows・macOS・Linux 用のアプリをビルドします。`v0.1.0` のような
+タグを push すると、アーカイブを GitHub Release にも添付します。手元でビルドするには、
+次を実行します。
+
+```powershell
+uv run --with pyinstaller pyinstaller build.spec --clean
+```
+
+アプリは `dist/LeafVeinOrder/` に書き出されます。実行ファイルのあるフォルダに書き込める
+ときはそこで起動し、書き込めないときは `Documents/LeafVeinOrder/` で起動します。
+Export はそのフォルダの `output/` に保存されます。
+
+## ドキュメント
+
+ドキュメントサイトは `docs/` にある Quarto のウェブサイトです。1つのページは1つの qmd
+ファイルで、英語は `::: {.content-visible unless-profile="ja"}`、日本語は
+`::: {.content-visible when-profile="ja"}` のブロックに書きます。日本語のタイトルは
+front matter の `title-ja`（と `subtitle-ja`）に書きます。両言語で同じ見出しの id を使う
+ときは、`{#name}` ではなく `{anchor="name"}` と書きます（`{#name}` では英語と日本語の
+見出しが同じ id になるため）。
+
+英語のサイトはルートに、日本語のサイトは `ja/` に、`en` と `ja` のプロファイル
+（`_quarto-en.yml`、`_quarto-ja.yml`）で作ります。サイト全体を作ると両方ができ、
+ナビゲーションバーの **English** / **日本語** で、もう一方の言語の同じページに移れます。
+両言語で共通の図は `docs/figures/` にあり、文字を含む図には `en/` と `ja/` の版があります。
+
+```powershell
+quarto render docs
+```
+
+`quarto preview docs` で英語のサイトを、`--profile ja` を付けると日本語のサイトを確認できます。
+
+レンダリング時にコードセルは実行しません（`execute: eval: false`）。ただし Mermaid の図は
+`%%| eval: true` を付けて描きます。手法ページ（半自動追跡）の図は、合成 mask から次の
+コマンドで描きます。
+
+```powershell
+uv run python docs/scripts/endpoint_trace_figures.py
+```
+
+ページを変えたときは、もう一方の言語のページも合わせて更新してください。
+
+::::

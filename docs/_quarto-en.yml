@@ -1,0 +1,37 @@
+# English site (root). Building the whole site also builds the Japanese site in ja/.
+lang: en
+
+project:
+  post-render: _scripts/render_japanese.py
+
+website:
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: user-guide.qmd
+        text: User guide
+      - text: Specimens
+        menu:
+          - href: scanning-protocol.qmd
+            text: Scanning protocol
+          - href: venation-guide.qmd
+            text: Telling veins apart
+      - text: Methods
+        menu:
+          - href: methods/vein-tracing.qmd
+            text: Vein mask and order tracing
+          - href: methods/skeletonization.qmd
+            text: Extracting veins
+          - href: methods/auto-order-archive.qmd
+            text: "Supplement: automatic orders (archived)"
+      - text: Development
+        menu:
+          - href: development/index.qmd
+            text: Development
+          - href: development/code-walkthrough.qmd
+            text: Code walkthrough
+    right:
+      # _includes/language-switch.html points this at the Japanese version of the current page.
+      - href: ja/index.html
+        text: 日本語

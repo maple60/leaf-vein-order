@@ -1,0 +1,38 @@
+# Japanese site (ja/). Built by _scripts/render_japanese.py after the English site.
+# To rebuild only the Japanese site: quarto render docs --profile ja
+lang: ja
+
+project:
+  output-dir: _site/ja
+
+website:
+  navbar:
+    left:
+      - href: index.qmd
+        text: ホーム
+      - href: user-guide.qmd
+        text: 使い方
+      - text: 標本と画像
+        menu:
+          - href: scanning-protocol.qmd
+            text: スキャン手順
+          - href: venation-guide.qmd
+            text: 葉脈の見分け方
+      - text: 方法
+        menu:
+          - href: methods/vein-tracing.qmd
+            text: 葉脈 mask と次数の追跡
+          - href: methods/skeletonization.qmd
+            text: 葉脈の抽出
+          - href: methods/auto-order-archive.qmd
+            text: 補足資料：次数の一括自動振り分け（アーカイブ）
+      - text: 開発
+        menu:
+          - href: development/index.qmd
+            text: 開発
+          - href: development/code-walkthrough.qmd
+            text: コードの読み方
+    right:
+      # _includes/language-switch.html points this at the English version of the current page.
+      - href: ../index.html
+        text: English
