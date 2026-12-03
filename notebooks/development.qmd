@@ -1,0 +1,87 @@
+---
+title: "Development"
+lang: en
+---
+
+## Setup
+
+Install the project, development tools, and the local Qt backend:
+
+```powershell
+uv sync
+```
+
+`PyQt6` is included in the development dependency group, so local development
+does not require a separate `uv pip install PyQt6` step.
+
+Run napari:
+
+```powershell
+uv run napari
+```
+
+Then open the widget from:
+
+```text
+Plugins > Leaf Vein Order > Leaf Vein Order
+```
+
+## Running the tests
+
+```powershell
+uv run pytest
+```
+
+GUI tests are grouped by feature in `tests/test_widget_*.py`. The shared viewer
+fixture lives in `tests/conftest.py`, and explicit setup steps live in
+`tests/widget_helpers.py`. Pure calculation and export-reader tests remain
+separate from GUI tests.
+
+## Reading and maintaining the code
+
+For a Japanese guide to each feature, its inputs/outputs, and the functions to
+read, start with [機能別の読み取りガイド](workflow_overview.qmd#feature-guide).
+
+Start with `widgets/crop_widget.py` and its `_connect_signals()` method to trace
+a button press. The widget constructs the workflows and connects actions;
+image calculations live in the package's top-level modules.
+
+| Responsibility | Main files |
+|---|---|
+| Controls and layout | `widgets/controls.py` |
+| ROI, masks, and painting | `widgets/roi.py`, `widgets/mask.py`, `widgets/order_labels.py` |
+| Layer ownership and confirmation state | `widgets/layers.py` |
+| Mathematical operations, without Qt | `calibration.py`, `threshold.py`, `skeleton.py`, `order.py`, `auto_order.py` |
+| Export snapshot and background writing | `widgets/measurement.py` |
+| Export validation and viewer restoration | `resume.py`, `widgets/resume.py` |
+
+`WorkflowLayers.register_*()` updates forward and reverse layer mappings
+together. A confirmed leaf mask is a separate copy: later edits invalidate it
+until reconfirmed. Preserve this distinction when changing layer operations.
+
+For export, the GUI captures arrays, diagnostics, and metadata in one
+`LabelsSnapshot`. Background writing uses that snapshot rather than live
+layers or the previous measurement. On resume, `SavedAnalysis` is validated
+before `ResumeWorkflow` restores layers, controls, and the standard painting
+view. This keeps editing, measuring, and restoring responsibilities visible.
+
+Coordinates use `(row, column)`; distances ending in `_px` are in pixels,
+parameters ending in `_mm` are in millimetres, and `node_ids` are graph indices.
+The `primary_position_index` used by the existing algorithm is a path-array
+index, not cumulative physical distance. Names and comments must preserve that
+distinction when the algorithm is edited.
+
+## Standalone builds
+
+`.github/workflows/release-standalone.yml` builds the app with PyInstaller
+(`build.spec`) for Windows, macOS, and Linux on every push to `main`. Pushing a
+tag such as `v0.1.0` also attaches the archives to a GitHub Release. To build
+locally:
+
+```powershell
+uv run --with pyinstaller pyinstaller build.spec --clean
+```
+
+The app is written to `dist/LeafVeinOrder/`. It starts in the folder holding the
+executable when that folder is writable, otherwise in
+`Documents/LeafVeinOrder/`; exports go to `output/` there.

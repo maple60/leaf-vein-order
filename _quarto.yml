@@ -3,11 +3,13 @@ project:
   title: "leaf-vein-order"
   render:
     - index.qmd
+    - notebooks/user_guide.qmd
     - notebooks/workflow_overview.qmd
     - notebooks/scanning_protocol.qmd
     - notebooks/leaf_venation_guide.qmd
     - notebooks/skeletonization.qmd
     - notebooks/vein_order_algorithms.qmd
+    - notebooks/development.qmd
   resources:
     - .nojekyll
 
@@ -16,6 +18,8 @@ website:
   repo-url: https://github.com/maple60/leaf-vein-order
   navbar:
     left:
+      - href: notebooks/user_guide.qmd
+        text: User guide
       - href: notebooks/workflow_overview.qmd
         text: 操作の流れ
       - href: notebooks/scanning_protocol.qmd
@@ -26,6 +30,8 @@ website:
         text: 葉脈の抽出
       - href: notebooks/vein_order_algorithms.qmd
         text: アルゴリズム
+      - href: notebooks/development.qmd
+        text: Development
 
 execute:
   eval: false
