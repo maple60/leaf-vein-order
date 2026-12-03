@@ -9,6 +9,7 @@ project:
     - notebooks/leaf_venation_guide.qmd
     - notebooks/skeletonization.qmd
     - notebooks/vein_order_algorithms.qmd
+    - notebooks/supplement_auto_order.qmd
     - notebooks/development.qmd
   resources:
     - .nojekyll

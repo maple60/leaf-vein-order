@@ -22,7 +22,8 @@ Source code and installation: [maple60/leaf-vein-order](https://github.com/maple
 ## Methods / 手法
 
 - [葉脈の抽出](notebooks/skeletonization.qmd)
-- [葉脈 mask と次数の自動振り分けのアルゴリズム](notebooks/vein_order_algorithms.qmd)
+- [葉脈 mask と次数の半自動追跡のアルゴリズム](notebooks/vein_order_algorithms.qmd)
+- [補足資料：葉全体の次数の一括自動振り分け（アーカイブ）](notebooks/supplement_auto_order.qmd)
 
 ## Development / 開発
 
