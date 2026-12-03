@@ -23,9 +23,6 @@ jobs:
           - name: macos-arm64
             os: macos-15
             archive_name: LeafVeinOrder-macos-arm64.tar.gz
-          - name: macos-x64
-            os: macos-15-intel
-            archive_name: LeafVeinOrder-macos-x64.tar.gz
           - name: ubuntu-x64
             os: ubuntu-latest
             archive_name: LeafVeinOrder-ubuntu-x64.tar.gz

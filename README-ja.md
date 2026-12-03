@@ -34,7 +34,7 @@
 
 | 方法 | 内容 | 向いている人 |
 | --- | --- | --- |
-| **スタンドアロン版** | Windows、macOS、Linux 用のビルド。Python は不要 | 一般の利用者 |
+| **スタンドアロン版** | Windows、macOS（Apple シリコン）、Linux 用のビルド。Python は不要 | 一般の利用者 |
 | **napari プラグイン** | napari の入った既存の Python 環境に追加 | napari の利用者 |
 | **ソースから** | `uv.lock` から環境を再現 | 開発者 |
 

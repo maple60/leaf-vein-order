@@ -36,7 +36,7 @@ export records the parameters and edits needed to reproduce or resume it.
 
 | Method | Description | Recommended for |
 | --- | --- | --- |
-| **Standalone app** | Ready-to-use builds for Windows, macOS, and Linux. No Python required. | General users |
+| **Standalone app** | Ready-to-use builds for Windows, macOS (Apple silicon), and Linux. No Python required. | General users |
 | **napari plugin** | Install into an existing Python environment with napari. | napari users |
 | **From source** | Reproducible environment from `uv.lock`. | Developers |
 

@@ -76,7 +76,9 @@ distinction when the algorithm is edited.
 ## Standalone builds
 
 `.github/workflows/release-standalone.yml` builds the app with PyInstaller
-(`build.spec`) for Windows, macOS, and Linux on every push to `main`. Pushing a
+(`build.spec`) for Windows, macOS (Apple silicon), and Linux on every push to
+`main`. There is no build for Intel Macs, because llvmlite (used by numba)
+publishes no wheels for them. Pushing a
 tag such as `v0.1.0` also attaches the archives to a GitHub Release. To build
 locally:
 
@@ -196,7 +198,9 @@ snapshot を使います。再開時は、`ResumeWorkflow` がレイヤー・操
 ## スタンドアロン版のビルド
 
 `.github/workflows/release-standalone.yml` は、`main` への push のたびに PyInstaller
-（`build.spec`）で Windows・macOS・Linux 用のアプリをビルドします。`v0.1.0` のような
+（`build.spec`）で Windows・macOS（Apple シリコン）・Linux 用のアプリをビルドします。
+Intel の Mac 用はビルドしません（numba が使う llvmlite が Intel Mac 用の wheel を
+配布していないため）。`v0.1.0` のような
 タグを push すると、アーカイブを GitHub Release にも添付します。手元でビルドするには、
 次を実行します。
 
