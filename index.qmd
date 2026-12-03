@@ -1,0 +1,11 @@
+---
+title: "leaf-vein-order"
+toc: false
+format:
+  html:
+    include-in-header:
+      text: |
+        <meta http-equiv="refresh" content="0; url=notebooks/workflow_overview.html">
+---
+
+[Leaf Vein Order の挙動と関数の流れ](notebooks/workflow_overview.qmd)

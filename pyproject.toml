@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "leaf-vein-order"
+version = "0.1.0"
+description = "napari workflow tools for leaf vein image processing"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+classifiers = [
+    "Framework :: napari",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "napari",
+    "numba>=0.59",
+    "numpy",
+    "pandas>=3.0.3",
+    "platformdirs>=4.10.0",
+    "pyyaml>=6.0.3",
+    "qtpy",
+    "scikit-image",
+    "skan>=0.13.1",
+]
+
+[dependency-groups]
+dev = [
+    "pyqt6>=6.11.0",
+    "pytest",
+]
+
+[project.entry-points."napari.manifest"]
+leaf-vein-order = "leaf_vein_order:napari.yaml"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+leaf_vein_order = ["napari.yaml", "assets/*.png"]
+
+[tool.pytest.ini_options]
+addopts = ["-p", "no:napari"]
+cache_dir = ".pytest_cache_local"
+pythonpath = ["src"]

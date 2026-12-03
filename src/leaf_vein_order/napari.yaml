@@ -1,0 +1,10 @@
+name: leaf-vein-order
+display_name: Leaf Vein Order
+contributions:
+  commands:
+    - id: leaf-vein-order.make_crop_widget
+      title: Make ROI Crop Widget
+      python_name: leaf_vein_order._widget:CropWidget
+  widgets:
+    - command: leaf-vein-order.make_crop_widget
+      display_name: Leaf Vein Order

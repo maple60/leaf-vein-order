@@ -1,0 +1,24 @@
+/.quarto/
+_site/
+**/*.quarto_ipynb
+.venv/
+.pytest_cache/
+.pytest_cache_local/
+.tmp/
+__pycache__/
+*.pyc
+*.egg-info/
+/output/
+/data/*.png
+/data/*.jpg
+/data/*.jpeg
+/data/*.tif
+/data/*.tiff
+/leaf_vein_order.yaml
+/leaf_vein_order.yaml.bak
+
+# local caches
+.pytest_cache*/
+.pytest_tmp_*/
+.uv-cache*/
+.uv_cache_*/
