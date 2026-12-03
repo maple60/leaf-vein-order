@@ -80,9 +80,36 @@ def _message(flow):
     return flow.widget.folipuka_assistant.message.text()
 
 
+def _choose_language(flow, language):
+    combo = flow.widget._controls.language_combo
+    combo.setCurrentIndex(combo.findData(language))
+    flow.app.processEvents()
+
+
+def test_guide_language_defaults_to_english_switches_and_is_saved(widget_flow):
+    from leaf_vein_order.settings import load_settings
+
+    flow = widget_flow
+    widget = flow.widget
+    assert widget._controls.language_combo.currentData() == "en"
+    assert widget.folipuka_checkbox.text() == "Show Guide"
+    assert "File > Open" in _message(flow) or "Apply Scale" in _message(flow)
+    english = _message(flow)
+    _choose_language(flow, "ja")
+    assert widget.folipuka_checkbox.text() == "ガイドを表示"
+    assert _message(flow) != english
+    assert "してください" in _message(flow)
+    path = widget._settings_workflow.path
+    assert load_settings(path).values["display"]["language"] == "ja"
+    _choose_language(flow, "en")
+    assert _message(flow) == english
+    assert load_settings(path).values["display"]["language"] == "en"
+
+
 def test_guide_follows_buttons_from_roi_through_leaf_confirmation(widget_flow):
     flow = widget_flow
     widget = flow.widget
+    _choose_language(flow, "ja")
     flow.image_layer.data = np.arange(81).reshape(9, 9)
     widget.apply_scale_button.click()
     assert "矩形または多角形" in _message(flow)
@@ -116,6 +143,7 @@ def test_guide_follows_endpoint_count_preview_paint_and_export(widget_flow, tmp_
     from test_widget_endpoint_trace import setup_leaf
 
     flow = widget_flow
+    _choose_language(flow, "ja")
     order, _, _ = setup_leaf(flow)
     widget = flow.widget
     widget.mark_trace_button.click()
@@ -143,6 +171,7 @@ def test_guide_follows_endpoint_count_preview_paint_and_export(widget_flow, tmp_
 def test_guide_does_not_advance_on_failed_action_or_reappear_when_hidden(widget_flow, monkeypatch):
     flow = widget_flow
     widget = flow.widget
+    _choose_language(flow, "ja")
     widget.calibration_value_input.setText("0")
     widget.apply_scale_button.click()
     assert "Apply Scale" in _message(flow)

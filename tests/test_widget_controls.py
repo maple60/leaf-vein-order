@@ -102,7 +102,7 @@ def test_leaf_and_vein_controls_belong_to_separate_stages(widget_flow):
     # 台詞は開いたセクションではなく次の操作から選ばれるので、案内文そのものを確かめる。
     from leaf_vein_order.widgets.assistant import NEXT_TIPS
 
-    assert "Clean Vein Mask" in NEXT_TIPS["clean_mask_button"]
+    assert all("Clean Vein Mask" in NEXT_TIPS[language]["clean_mask_button"] for language in NEXT_TIPS)
 
 
 def test_failed_leaf_confirmation_does_not_advance(widget_flow):

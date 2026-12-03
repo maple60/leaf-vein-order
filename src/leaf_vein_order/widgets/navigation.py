@@ -203,7 +203,8 @@ class WorkflowNavigation(QObject):
         """Keep the speech bubble and next-button highlight on the same state."""
         self.controls.recommend(*buttons, point_hint=point_hint)
         key = tip or buttons[0]
-        message = NEXT_TIPS[key]
+        guide = self.widget.folipuka_assistant
+        message = NEXT_TIPS[guide.language][key]
         if key != "working" and self.controls.sections["settings"].is_expanded():
-            message = STAGE_TIPS["settings"]
-        self.widget.folipuka_assistant.set_message(message)
+            message = STAGE_TIPS[guide.language]["settings"]
+        guide.set_message(message)

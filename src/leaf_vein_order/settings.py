@@ -32,8 +32,12 @@ USER_SETTINGS_NAME = "config.yaml"
 
 CALIBRATION_METHODS = ("dpi", "um_per_pixel", "mm_per_pixel", "scale_bar")
 LEAF_AREA_UNITS = ("mm2", "cm2")
+LANGUAGES = ("en", "ja")
 
 DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
+    "display": {
+        "language": "en",
+    },
     "calibration": {
         "method": "dpi",
         "value": 1200.0,
@@ -69,6 +73,11 @@ DEFAULT_SETTINGS_YAML = """\
 # Delete a key (or use "Reset to Defaults" in the widget) to go back to the
 # recommended value. In the repository, copying leaf_vein_order.example.yaml
 # over leaf_vein_order.yaml also restores every recommended value.
+
+display:
+  # Language of the guide messages: en (English) or ja (Japanese).
+  # Choosing a language in the Settings section of the dock saves it here.
+  language: en
 
 calibration:
   # dpi, um_per_pixel, mm_per_pixel, or scale_bar
@@ -221,6 +230,38 @@ def reset_settings_file(path: str | Path) -> Path | None:
     return backup
 
 
+def save_language(path: str | Path, language: str) -> Path:
+    """Store ``display.language`` in the settings file, keeping its comments.
+
+    The file is created with the recommended values first if it is missing.
+    Only the one ``language:`` line is rewritten (or added).
+    """
+    if language not in LANGUAGES:
+        raise ValueError(f"Language must be one of {', '.join(LANGUAGES)}.")
+    settings_path = Path(path)
+    if not settings_path.is_file():
+        write_default_settings(settings_path)
+    lines = settings_path.read_text(encoding="utf-8").splitlines()
+    entry = f"  language: {language}"
+    try:
+        start = next(i for i, line in enumerate(lines) if line.rstrip() == "display:")
+    except StopIteration:
+        lines = ["display:", entry, "", *lines]
+    else:
+        end = start + 1
+        # The section ends at the next line that is neither blank nor indented.
+        while end < len(lines) and (not lines[end].strip() or lines[end][0] in " \t"):
+            end += 1
+        for i in range(start + 1, end):
+            if lines[i].strip().startswith("language:"):
+                lines[i] = entry
+                break
+        else:
+            lines.insert(start + 1, entry)
+    settings_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return settings_path
+
+
 def resolve_output_dir(value: str, start_dir: str | Path | None = None) -> Path:
     """Resolve a configured output folder against the launch folder."""
     output = Path(value).expanduser()
@@ -236,6 +277,10 @@ def _validate(section: str, key: str, value: Any) -> Any:
     if section == "calibration" and key == "method":
         if value not in CALIBRATION_METHODS:
             raise ValueError(f"must be one of {', '.join(CALIBRATION_METHODS)}.")
+        return value
+    if section == "display" and key == "language":
+        if value not in LANGUAGES:
+            raise ValueError(f"must be one of {', '.join(LANGUAGES)}.")
         return value
     if section == "measurement" and key == "leaf_area_unit":
         if value not in LEAF_AREA_UNITS:

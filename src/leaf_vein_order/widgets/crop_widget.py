@@ -11,7 +11,7 @@ from qtpy.QtWidgets import QCheckBox, QFileDialog, QMessageBox, QWidget
 from ..auto_order import auto_assign_orders
 from ..resume import MissingSourceImage, read_saved_analysis
 from .auto_order import AutoOrderWorkflow
-from .assistant import FolipukaAssistant
+from .assistant import SHOW_GUIDE_TEXT, FolipukaAssistant
 from .calibration import CalibrationWorkflow
 from .controls import WorkflowControls
 from .endpoint_trace import EndpointTraceWorkflow
@@ -137,7 +137,7 @@ class CropWidget(QWidget):
         self._mask_updates_enabled = self._layers.mask_updates_enabled
 
         self.setLayout(self._controls.create_layout())
-        self.folipuka_checkbox = QCheckBox("ガイドを表示 / Show Guide")
+        self.folipuka_checkbox = QCheckBox(SHOW_GUIDE_TEXT["en"])
         self.folipuka_checkbox.setChecked(True)
         self.layout().insertWidget(1, self.folipuka_checkbox)
         self.folipuka_assistant = FolipukaAssistant(self)
@@ -146,11 +146,25 @@ class CropWidget(QWidget):
         self.folipuka_assistant.dismissed.connect(lambda: self.folipuka_checkbox.setChecked(False))
         self._connect_signals()
         # 起動時に設定ファイルを読み、各入力欄の既定値に反映する。
+        self._settings_workflow.on_language = self._apply_language
         self._settings_workflow.load_and_apply()
 
         for layer in list(self.viewer.layers):
             self._prepare_image_layer(layer)
         self._navigation = WorkflowNavigation(self)
+
+    def _apply_language(self, language):
+        """Show the guide in ``language`` and re-choose its current message."""
+        self.folipuka_assistant.set_language(language)
+        self.folipuka_checkbox.setText(SHOW_GUIDE_TEXT[language])
+        navigation = getattr(self, "_navigation", None)
+        if navigation is not None:
+            navigation.refresh()
+
+    def _language_chosen(self, *_):
+        language = self._controls.language_combo.currentData()
+        self._apply_language(language)
+        self._settings_workflow.save_language(language)
 
     def _toggle_folipuka(self, visible):
         if visible and self.isVisible():
@@ -181,6 +195,7 @@ class CropWidget(QWidget):
         self._controls.reload_settings_button.clicked.connect(
             self._settings_workflow.reload
         )
+        self._controls.language_combo.currentIndexChanged.connect(self._language_chosen)
         self._controls.reset_settings_button.clicked.connect(
             self._settings_workflow.reset_to_defaults
         )

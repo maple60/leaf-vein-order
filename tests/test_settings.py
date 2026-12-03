@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from leaf_vein_order.settings import (
     DEFAULT_SETTINGS,
     DEFAULT_SETTINGS_YAML,
@@ -9,6 +11,7 @@ from leaf_vein_order.settings import (
     load_settings,
     reset_settings_file,
     resolve_output_dir,
+    save_language,
     write_default_settings,
 )
 
@@ -144,3 +147,48 @@ def test_tertiary_gauge_setting_accepts_null_or_positive(tmp_path):
     loaded = load_settings(path)
     assert loaded.values["auto_order"]["tertiary_min_gauge_mm"] is None
     assert any("tertiary_min_gauge_mm" in warning for warning in loaded.warnings)
+
+
+def test_language_setting_is_validated(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text("display:\n  language: ja\n", encoding="utf-8")
+    assert load_settings(path).values["display"]["language"] == "ja"
+
+    path.write_text("display:\n  language: fr\n", encoding="utf-8")
+    loaded = load_settings(path)
+    assert loaded.values["display"]["language"] == "en"
+    assert any("display.language" in warning for warning in loaded.warnings)
+
+
+def test_save_language_keeps_comments_and_other_values(tmp_path):
+    path = write_default_settings(tmp_path / "config.yaml")
+    before = path.read_text(encoding="utf-8")
+
+    save_language(path, "ja")
+    after = path.read_text(encoding="utf-8")
+    assert load_settings(path).values["display"]["language"] == "ja"
+    assert after.replace("language: ja", "language: en") == before
+
+    # A file without a display section gets one; other keys survive.
+    path.write_text("# mine\ncalibration:\n  value: 2400\n", encoding="utf-8")
+    save_language(path, "ja")
+    loaded = load_settings(path)
+    assert loaded.values["display"]["language"] == "ja"
+    assert loaded.values["calibration"]["value"] == 2400.0
+    assert "# mine" in path.read_text(encoding="utf-8")
+
+    # A display section without a language line gets the line added.
+    path.write_text("display:\ncalibration:\n  value: 600\n", encoding="utf-8")
+    save_language(path, "en")
+    loaded = load_settings(path)
+    assert loaded.values["display"]["language"] == "en"
+    assert loaded.values["calibration"]["value"] == 600.0
+    assert not loaded.warnings
+
+
+def test_save_language_creates_missing_file_and_rejects_unknown(tmp_path):
+    path = tmp_path / "sub" / "config.yaml"
+    save_language(path, "ja")
+    assert load_settings(path).values["display"]["language"] == "ja"
+    with pytest.raises(ValueError):
+        save_language(path, "fr")

@@ -7,7 +7,7 @@ from qtpy.QtGui import QColor, QPainter, QPainterPath, QPixmap, QRegion
 from qtpy.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 
-STAGE_TIPS = {
+_STAGE_TIPS_JA = {
     "image": (
         "画像を開き、DPIやスケールバーで\n"
         "縮尺を設定してください。"
@@ -55,9 +55,7 @@ STAGE_TIPS = {
 }
 
 
-# Navigation chooses a message from the actual layers, using the same decision
-# as the highlighted next button. The guide owns no analysis-stage flags.
-NEXT_TIPS = {
+_NEXT_TIPS_JA = {
     "resume_button": "新しい画像はFile > Openで開いてください。\n保存した作業はLoad Export / Resumeで再開できます。",
     "apply_scale_button": "まず画像の縮尺を設定しましょう。\nDPIなどの値を入力し、Apply Scaleを押してください。",
     "draw_roi": "解析範囲を矩形または多角形で1つ囲んでください。\n葉の周囲に少し余白を残し、汚れを避けましょう。",
@@ -78,6 +76,85 @@ NEXT_TIPS = {
     "next_leaf_button": "現在の作業は保存できています。\n続けて編集するか、Next Leaf / Reset Analysisで次の葉へ進めます。",
     "working": "処理中です。完了するまで少しお待ちください。\n完了後に次の操作をご案内します。",
 }
+
+
+_STAGE_TIPS_EN = {
+    "image": (
+        "Open an image and set its scale\n"
+        "from the DPI or a scale bar."
+    ),
+    "roi": (
+        "Draw a rectangle or polygon around\n"
+        "the area to analyze, then press Add ROI."
+    ),
+    "mask": (
+        "Press Apply Gaussian to reduce noise,\n"
+        "then Apply Otsu to create the leaf mask.\n"
+        "Fill holes fills gaps inside; erase real holes again.\n"
+        "Keep only the leaf blade, then press\n"
+        "Confirm Leaf & Extract Veins to extract the veins."
+    ),
+    "vein_mask": (
+        "Check the extracted vein mask.\n"
+        "Adjust the threshold or use Clean Vein Mask if needed,\n"
+        "and paint or erase to correct it."
+    ),
+    "orders": (
+        "For 1° and 2°, choose the order in Trace as,\n"
+        "then mark the base and tip with Mark Start & End.\n"
+        "Check the path with Preview, then press Confirm & Paint.\n"
+        "Paint 3° veins and corrections with Paint as.\n\n"
+        "[Shortcuts: default settings]\n"
+        "- V: show or hide the selected layer\n"
+        "- Right-click: undo the last vertex while drawing a polygon\n"
+        "- Ctrl+Z: undo a finished paint operation\n\n"
+        "When painting with the lasso (polygon), press V\n"
+        "to toggle the layer and check the original image."
+    ),
+    "leaf_area": (
+        "Check the leaf area used for VLA.\n"
+        "For an external value, match its measured region."
+    ),
+    "export": (
+        "Check the output folder, then press\n"
+        "Export Measurements to save the results."
+    ),
+    "settings": (
+        "Open the settings file here,\n"
+        "or restore the recommended values."
+    ),
+}
+
+
+_NEXT_TIPS_EN = {
+    "resume_button": "Open a new image with File > Open.\nResume saved work with Load Export / Resume.",
+    "apply_scale_button": "First, set the image scale.\nEnter the DPI or another value and press Apply Scale.",
+    "draw_roi": "Draw one rectangle or polygon around the area to analyze.\nLeave a little margin around the leaf and avoid dirt.",
+    "add_roi_button": "The area is outlined.\nPress Add ROI to make the cropped image.",
+    "apply_gaussian_button": "Next, press Apply Gaussian\nto make a noise-reduced image.",
+    "otsu_button": "Check the smoothed image.\nIf it includes paper background, turn on the background option,\nthen press Apply Otsu to make the leaf mask.",
+    "confirm_leaf_button": "Check that the cyan covers the whole blade, veins and lamina.\nFill holes fills gaps inside.\nWhen it is right, press Confirm Leaf & Extract Veins.",
+    "leaf_holes": "Check that real holes, such as insect damage, were not filled.\nErase the holes you need back,\nthen press Confirm Leaf & Extract Veins.",
+    "clean_mask_button": "Check the extracted veins.\nTidy them with Mask threshold or Clean Vein Mask if needed,\nthen go on to Create Order Labels.",
+    "create_order_labels_button": "When the vein mask looks right,\npress Create Order Labels to paint the orders.",
+    "mark_trace_button": "For 1° and 2°, choose the order in Trace as\nand mark one vein at a time with Mark Start & End.\nPaint 3° veins and fixes with Paint / Edit Orders.",
+    "trace_start": "Click the base of the vein to trace (0 / 2).\nThen click the tip of the same vein.",
+    "trace_end": "The base is marked (1 / 2).\nNow click the tip of the same vein.",
+    "preview_trace_button": "Both points are marked. Check the path with Preview Selected Vein.\nTo move a point, drag its red marker with Select Points.",
+    "confirm_trace_button": "Check that the cyan candidate follows the vein.\nIf it does, Confirm & Paint writes it to the order labels.",
+    "manual_paint_button": "Choose the order in Paint as and paint.\nV toggles the layer; Ctrl+Z undoes painting.\nWhen done, check the leaf area and output folder.",
+    "export_button": "Check the leaf area for VLA and the output folder,\nthen save the results with Export Measurements.",
+    "next_leaf_button": "Your work is saved.\nKeep editing, or go to the next leaf with Next Leaf / Reset Analysis.",
+    "working": "Working on it. Please wait until it finishes.\nThe next step will be shown afterwards.",
+}
+
+
+# Navigation chooses a message from the actual layers, using the same decision
+# as the highlighted next button. The guide owns no analysis-stage flags.
+STAGE_TIPS = {"en": _STAGE_TIPS_EN, "ja": _STAGE_TIPS_JA}
+NEXT_TIPS = {"en": _NEXT_TIPS_EN, "ja": _NEXT_TIPS_JA}
+SHOW_GUIDE_TEXT = {"en": "Show Guide", "ja": "ガイドを表示"}
+HIDE_GUIDE_TEXT = {"en": "Hide guide", "ja": "ガイドを非表示"}
 
 
 class SpeechBubble(QFrame):
@@ -116,6 +193,7 @@ class FolipukaAssistant(QWidget):
         self._host = parent
         self._drag_offset = None
         self._positioned = False
+        self.language = "en"
 
         self.bubble = SpeechBubble(self)
         self.bubble.setObjectName("folipuka_bubble")
@@ -130,9 +208,9 @@ class FolipukaAssistant(QWidget):
         self.close_button = QToolButton()
         self.close_button.setText("×")
         self.close_button.setFixedSize(16, 16)
-        self.close_button.setToolTip("ガイドを非表示 / Hide guide")
+        self.close_button.setToolTip(HIDE_GUIDE_TEXT[self.language])
         self.close_button.clicked.connect(self.dismissed.emit)
-        self.message = QLabel(STAGE_TIPS["image"])
+        self.message = QLabel(STAGE_TIPS[self.language]["image"])
         self.message.setWordWrap(True)
         self.message.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.message.setTextFormat(Qt.TextFormat.PlainText)
@@ -179,9 +257,16 @@ class FolipukaAssistant(QWidget):
         self.show()
         self.raise_()
 
+    def set_language(self, language):
+        """Switch the message language; the caller re-chooses the message."""
+        if language not in STAGE_TIPS:
+            raise ValueError(f"Unsupported guide language: {language}")
+        self.language = language
+        self.close_button.setToolTip(HIDE_GUIDE_TEXT[language])
+
     def set_stage(self, stage, expanded=True):
         if expanded:
-            self.set_message(STAGE_TIPS[stage], force=True)
+            self.set_message(STAGE_TIPS[self.language][stage], force=True)
 
     def set_message(self, message, *, force=False):
         """Update only changed text, preserving visibility and the dragged position."""

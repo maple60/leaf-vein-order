@@ -51,7 +51,11 @@ def test_drag_resize_and_transparent_space(guide_window):
 def test_stage_dismiss_and_reparent(guide_window):
     app, host, guide = guide_window
     guide.set_stage("orders")
-    assert guide.message.text() == STAGE_TIPS["orders"]
+    assert guide.message.text() == STAGE_TIPS["en"]["orders"]
+    guide.set_language("ja")
+    guide.set_stage("orders")
+    assert guide.message.text() == STAGE_TIPS["ja"]["orders"]
+    assert guide.close_button.toolTip() == "ガイドを非表示"
     guide.dismissed.emit()
     assert not guide.isVisible()
     other = QWidget()

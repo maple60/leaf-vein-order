@@ -184,6 +184,7 @@ class WorkflowControls:
     open_settings_button: QPushButton
     reload_settings_button: QPushButton
     reset_settings_button: QPushButton
+    language_combo: QComboBox
     gaussian_sigma_label: QLabel
     gaussian_sigma_spinbox: QDoubleSpinBox
     threshold_label: QLabel
@@ -236,6 +237,11 @@ class WorkflowControls:
         calibration_unit_combo.addItem("µm", "um")
         calibration_unit_combo.addItem("mm", "mm")
         calibration_unit_combo.setEnabled(False)
+
+        # Guide language. Each item shows its own name, so it can be found in either.
+        language_combo = QComboBox()
+        language_combo.addItem("English", "en")
+        language_combo.addItem("日本語", "ja")
 
         settings_path_label = QLabel("Settings: built-in defaults")
         settings_path_label.setWordWrap(True)
@@ -366,6 +372,7 @@ class WorkflowControls:
             open_settings_button=QPushButton("Open Settings File"),
             reload_settings_button=QPushButton("Reload"),
             reset_settings_button=QPushButton("Reset to Defaults"),
+            language_combo=language_combo,
             gaussian_sigma_label=QLabel("Gaussian sigma"),
             gaussian_sigma_spinbox=gaussian_sigma_spinbox,
             threshold_label=QLabel("Mask threshold"),
@@ -616,7 +623,12 @@ class WorkflowControls:
         settings_buttons_layout.addWidget(self.reload_settings_button)
         settings_buttons_layout.addWidget(self.reset_settings_button)
 
+        language_layout = QHBoxLayout()
+        language_layout.addWidget(QLabel("Guide language"))
+        language_layout.addWidget(self.language_combo, 1)
+
         settings_layout = QVBoxLayout()
+        settings_layout.addLayout(language_layout)
         settings_layout.addWidget(self.settings_path_label)
         settings_layout.addWidget(self.open_settings_button)
         settings_layout.addLayout(settings_buttons_layout)

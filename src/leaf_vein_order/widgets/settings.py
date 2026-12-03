@@ -12,6 +12,7 @@ from ..settings import (
     find_settings_path,
     load_settings,
     reset_settings_file,
+    save_language,
     resolve_output_dir,
     write_default_settings,
 )
@@ -35,6 +36,8 @@ class SettingsWorkflow:
             else find_settings_path(self.start_dir)
         )
         self.loaded: LoadedSettings | None = None
+        # Called with the language after settings are applied (the dock's guide).
+        self.on_language = None
 
     def load_and_apply(self) -> LoadedSettings:
         """Read the settings file (if any) and push values into the controls."""
@@ -73,9 +76,25 @@ class SettingsWorkflow:
             self.load_and_apply()
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.path)))
 
+    def save_language(self, language: str) -> None:
+        """Remember the chosen guide language in the settings file."""
+        try:
+            save_language(self.path, language)
+        except OSError as exc:
+            show_warning(f"Settings: could not save the language ({exc}).")
+            return
+        self.controls.settings_path_label.setText(f"Settings: {self.path}")
+
     def apply(self, values: dict[str, dict[str, Any]]) -> None:
         """Set control defaults from merged settings values."""
         controls = self.controls
+
+        language = values["display"]["language"]
+        controls.language_combo.blockSignals(True)
+        controls.language_combo.setCurrentIndex(controls.language_combo.findData(language))
+        controls.language_combo.blockSignals(False)
+        if self.on_language is not None:
+            self.on_language(language)
 
         calibration = values["calibration"]
         index = controls.calibration_method_combo.findData(calibration["method"])

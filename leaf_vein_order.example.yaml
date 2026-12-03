@@ -4,6 +4,11 @@
 # recommended value. In the repository, copying leaf_vein_order.example.yaml
 # over leaf_vein_order.yaml also restores every recommended value.
 
+display:
+  # Language of the guide messages: en (English) or ja (Japanese).
+  # Choosing a language in the Settings section of the dock saves it here.
+  language: en
+
 calibration:
   # dpi, um_per_pixel, mm_per_pixel, or scale_bar
   method: dpi
