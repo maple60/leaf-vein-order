@@ -1,0 +1,978 @@
+---
+title: "Code walkthrough"
+subtitle: "How Leaf Vein Order behaves and how its functions connect"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+---
+
+## Purpose of this note
+
+This note follows the current implementation of `leaf-vein-order` from the
+user's actions into the code. Start with the
+[feature guide](#feature-guide) below, then go to the details of the feature
+you need.
+
+The plugin currently does the following:
+
+- Calibrate mm/px for each source image from DPI, µm/px, mm/px, or a scale
+  bar line drawn by hand.
+- Open an image in napari, draw one rectangular ROI, and create a cropped
+  image layer of that range only when `Add ROI` is pressed.
+- Apply Gaussian smoothing to the cropped image, make a candidate vein mask
+  Labels layer with an Otsu threshold, and tidy it with morphological
+  operations and by hand.
+- Make order labels from the checked mask; paint 1° and 2° veins one at a
+  time, semi-automatically, from two clicks each. The painted width is
+  smoothed with a spline, and 3° veins and details are corrected by hand.
+- Compute the skeleton length of each order and the VLA against the confirmed
+  blade area of the specimen (or an explicitly entered external area), and
+  export them.
+
+Not yet handled: OCR or automatic detection of scale bars, multiple ROIs,
+polygon ROIs, saving images, nD stacks, and labels for minor veins (4° and
+higher).
+
+## Feature guide {#feature-guide}
+
+### Three places to look first
+
+File names here are relative to `src/leaf_vein_order/` unless stated
+otherwise.
+
+1. **Widgets and layout**: `widgets/controls.py`.
+2. **Connecting buttons to actions**: `_connect_signals()` in
+   `widgets/crop_widget.py`.
+3. **The actual work**: the files in the table below. Image calculations live
+   at the top level of the package; screen and layer operations live in
+   `widgets/`.
+
+You do not need to read every file in order. To look into the painted width
+only, for example, start from `_smooth_path_radius()` in `endpoint_trace.py`.
+
+### What each feature changes
+
+| Feature | Input → processing → output | Entry point and details |
+|---|---|---|
+| Open an image, crop an ROI | Source image and rectangle → range converted to slices → cropped image. Drawing alone does not crop | `prepare_image_layer()` / `add_roi()` in `widgets/roi.py` → `crop.py`. [ROI details](#roi-guide) |
+| Scale calibration | DPI, pixel size, or bar length → unified to mm/px → metadata of each layer and a display bar | `apply_scale()` in `widgets/calibration.py` → `calibration.py`. [Calibration details](#calibration-guide) |
+| Gaussian and leaf candidate | Crop → Gaussian smoothing → editable `leaf_mask` from Otsu | `apply_gaussian_filter()` / `use_otsu_threshold()` in `widgets/mask.py` → `threshold.py`. [Mask processing](#mask-guide) |
+| Confirm leaf, extract veins | Corrected leaf → copy of the confirmed region, Otsu inside it → leaf area and `vein_mask` | `confirm_leaf()` in `widgets/mask.py` → `estimate_vein_threshold()` in `threshold.py` |
+| Tidy and correct the vein mask | Threshold, morphology, painting → add or remove veins → update `vein_mask` | Threshold: `update_mask_from_controls()` in `widgets/mask.py`; tidying: `clean_vein_mask()` in `widgets/mask_cleanup.py` |
+| Prepare order labels | Vein mask → initialized to 4 (Uncertain) → `order_labels`; existing painting is reused | `create_order_labels()` in `widgets/order_labels.py`. [Order labels](#order-label-guide) |
+| Semi-automatic 1° and 2° painting | Order and two clicks → path search on the skeleton → cyan candidate; painted only on confirmation | `widgets/endpoint_trace.py` → `EndpointTracer.trace()` in `endpoint_trace.py`. [Details](#endpoint-guide) |
+| Smoothing the painted width | Radius along the path → spline after removing junction spikes → painted width; centerline unchanged | `_smooth_path_radius()` in `endpoint_trace.py`. [Spline details](#spline-guide) |
+| Painting by hand, undo | Painting corrects pixels inside the mask; `Undo Last Vein` reverts the last semi-automatic vein | Painting: `CropWidget.edit_order_labels()` → `widgets/order_labels.py`; undo: `EndpointTraceWorkflow.undo()` |
+| Measure and save | Current order labels and leaf area → skeleton length and VLA → CSV, NPY, QC image, YAML | `prepare_export()` → `run_export_job()` in `widgets/measurement.py` → `order.py`. [Measurement](#measurement-guide), [export](#export-guide) |
+| Resume an analysis | Output folder and source image → validated → layers and controls restored | `read_saved_analysis()` in `resume.py` → `ResumeWorkflow.restore()` in `widgets/resume.py` |
+| Move to the next leaf | Current image → related layers removed after confirmation → ready for the next image | `CropWidget.reset_analysis()` → `WorkflowLayers.reset_source()`; saved files remain |
+| Defaults and guide | YAML defaults applied to the controls; the Folipuka guide describes the open step in English or Japanese | Settings: `widgets/settings.py` and `settings.py`; guide: `widgets/assistant.py`. [Settings details](#settings-guide) |
+
+### Example: following only the two-click feature
+
+`widgets/endpoint_trace.py` decides "when to show and confirm", and
+`endpoint_trace.py` decides "which path and width".
+
+```{mermaid}
+%%| eval: true
+flowchart TD
+  A["Mark Start & End → mark()"] --> B["Put base and tip into Points"]
+  B --> C["Preview → prepare() copies the inputs"]
+  C --> D["run() → computed by EndpointTracer.trace()"]
+  D --> E["show_preview() → candidate shown, not painted yet"]
+  E --> F["Confirm & Paint → confirm() checks again"]
+  F --> G["Order labels and records updated; next two clicks"]
+```
+
+| Name | Contents and role | When it is used |
+|---|---|---|
+| `TraceJob` | Copies of the mask, labels, two clicks, and settings at the start, plus references to the target layers | One preview; also used to check whether inputs changed meanwhile |
+| `TracedVein` | Centerline coordinates, painted region, path length, original radius, estimated radius, smoothing record | The result; by itself it does not change the labels on screen |
+| `pending` | The unconfirmed `TraceJob` and `TracedVein` | From preview to confirmation; discarded when clicks or smoothing settings change |
+| `_current()` | Checks that arrays, clicks, settings, and target layers still match the inputs at the start | When showing the candidate and right before confirming; prevents overwriting with a stale candidate |
+| `last_vein` | Pixels changed by the last semi-automatic vein and their previous values | For `Undo Last Vein`; not saved as undo history for resuming |
+| `mask` / `graph` of `EndpointTracer` | Skeleton graph reused for the same mask | Rebuilt when the mask changes, to avoid skeletonizing every time |
+
+`run()` computes arrays in a worker thread, while `show_preview()` and
+`confirm()` handle layers in the GUI thread. Progress is passed through Qt
+signals by `ProgressReporter` in `widgets/progress.py`.
+
+### Data easily confused, and code you can skip for now
+
+- **`leaf_mask`** is the blade used as the VLA denominator, **`vein_mask`** is
+  the region taken as vein, and **`order_labels`** are the orders given to
+  that region. Adding or removing veins and changing orders are separate
+  operations.
+- The `length_px` of a trace is a record of the path length at that time.
+  Export rebuilds the skeleton from the current order labels and measures
+  again, so corrections to the painted region can change the output length.
+- `widgets/layers.py` holds the correspondence between layers, such as "which
+  vein mask these order labels came from". Look up the full table only when
+  you need it.
+- The earlier whole-leaf assignment in `auto_order.py` is not called from the
+  current UI. However, `_VeinGraph` and `_vein_body()` in the same file are
+  used by the semi-automatic tracing, and `primary_path_skeleton()` by the
+  1° measurement.
+- `widgets/vein_paths.py` / `paths.py` are a separate method that measures
+  hand-drawn polylines. It is not shown in the current UI, and you do not need
+  to read it to understand the two-click tracing.
+- The current calculations (two-step Otsu, skeleton, two-click tracing, width
+  smoothing, length) are described in [Algorithms](../methods/vein-tracing.qmd).
+  The earlier whole-leaf method and its numbers on real data are kept in the
+  [supplement](../methods/auto-order-archive.qmd).
+
+## Editing real data and exporting
+
+- The leaf mask is shown in bright cyan. `Keep largest leaf component` is on
+  by default and keeps only the largest connected component, both for the
+  first candidate and at confirmation. It removes separate specks, but erase
+  an attached petiole or debris by hand. Turn it off to include separate leaf
+  pieces. Holes are not filled automatically.
+- To go back to the vein mask while painting orders, press `Edit Vein Mask`
+  in step 4. Order labels in erased areas are removed and added veins become
+  Uncertain; other painting is kept. `Create Order Labels` returns to
+  painting.
+- Purple value 4 means "Uncertain", not a judgment of 4° veins. In the
+  current UI, 1° and 2° veins are chosen semi-automatically and 3° veins are
+  painted by hand.
+- False lines along the leaf margin are erased in `vein_mask` after comparing
+  with the source image. Trimming the margin uniformly could also erase the
+  tips of 2° veins, so there is no automatic removal.
+- Each export is collected in `output/<datetime>_<image name>/`. A second
+  export within the same second gets a sequence number. The branch table
+  holds `mean-diameter-mm`, `median-diameter-mm`, and `max-diameter-mm` per
+  stretch (px if uncalibrated).
+- To resume saved work, choose the output folder with `Load Export / Resume`
+  in step 1. If an older-format folder holds several exports, choose the
+  matching `*_metadata.yaml`. Keep the three NPY files (leaf mask, vein mask,
+  order labels) and the YAML together, and keep the original TIFF too. If the
+  source image moved, you can choose it again. The masks, painting, ROI,
+  scale, leaf-area choice, and base and tip at the time of saving are
+  restored, and you can continue editing from step 4. Otsu and order
+  judgments are not run again. A new export goes to a new folder. A single
+  NPY file or a path-only export cannot be restored.
+- `Next Leaf / Reset Analysis` in step 7 removes the current image and its
+  derived layers from the screen after confirmation. Export what you need
+  first. Source files and exported files remain. Opening the next image lets
+  you make a new ROI.
+- The 1° vein is measured along a single width-favoring path. 2° and 3° veins
+  still add up every skeleton branch, so any remaining spurs are included in
+  the length.
+
+## The flow as the user sees it
+
+The dock lists seven numbered steps, each starting with a one-line
+instruction.
+
+| Step | Dock label | What to do |
+|---|---|---|
+| 1 | `1. Image & scale` | Load an image and calibrate with the scan resolution |
+| 2 | `2. ROI` | Select the area to analyze with a rectangle |
+| 3 | `3. Leaf mask` | Correct and confirm the leaf mask, and extract veins |
+| 4 | `4. Vein mask` | Adjust the vein threshold, tidy, and correct by hand |
+| 5 | `5. Paint vein orders` | Paint veins by order |
+| 6 | `6. Leaf area & VLA` | Use the blade area of the confirmed ROI; switch explicitly to enter an external area (VLA is computed at export) |
+| 7 | `7. Export` | Choose an output folder and export |
+
+Path measurement of 1° and 2° veins (`vein_paths.py`) is implemented but not
+shown in the dock.
+
+In detail:
+
+1. Start napari.
+2. Open the widget from `Plugins > Leaf Vein Order > Leaf Vein Order`.
+3. Open a leaf image the usual napari way.
+4. Enter a DPI, µm/px, or mm/px value and press `Apply Scale`. Or choose
+   `Scale bar`, draw one line along the bar with `Draw Scale Bar Line`, enter
+   its real length, and calibrate. Without calibration you can continue in
+   pixels.
+5. Draw one rectangle on the ROI Shapes layer the plugin created
+   automatically.
+6. Press `Add ROI` to create the cropped Image layer.
+7. Check `Gaussian sigma` and press `Apply Gaussian`.
+8. Only the smoothed `smoothed_image` Image layer is created.
+9. `Apply Otsu` makes a `leaf_mask` candidate. Correct the petiole, debris,
+   and outline by hand, then press `Confirm Leaf & Extract Veins`: the blade
+   area is computed, and a second Otsu inside it creates `vein_mask`.
+10. After a successful confirmation and extraction, `4. Vein mask` opens.
+    Colored (yellow) pixels are veins. Otsu picks the smaller side as vein and
+    sets `Invert (dark pixels are vein)` automatically. Adjust `Invert` and
+    `Mask threshold` if needed; after a short wait the same mask layer
+    updates.
+11. Check the morphology values and press `Clean Vein Mask`. On success,
+    step 4 closes and step 5 opens.
+12. Correct `vein_mask` by hand in paint mode.
+13. After checking the mask, press `Create Order Labels`.
+14. Choose 1° or 2° in `Trace as`, press `Mark Start & End`, and click the
+    base and tip of one vein. Check the cyan candidate path with
+    `Preview Selected Vein`, and confirm with `Confirm & Paint`. After
+    confirming you can click the next two points with the same order. Use
+    `Undo Last Vein` to redo, and `Paint as` for 3° veins and details.
+15. To paint 3° veins and details by hand, choose the order in `Paint as` and
+    return to the brush with `Paint / Edit Orders`. Nothing outside the mask
+    is painted. Change the brush size in napari's layer controls (top left).
+    `Paint as` follows if the label number is changed on the napari side.
+16. `6. Leaf area & VLA` uses `Confirmed leaf mask (current ROI)`, selected at
+    confirmation. Only to use a separately measured area, choose
+    `External area (manual input)`, enter it, and set the unit (mm² / cm²).
+17. `Export Measurements` in `7. Export` measures the current labels and
+    writes CSV, labels (.npy), QC images, and the branch table to the output
+    folder. The default is `output/` in the folder napari was started from;
+    change it with `Change...`. Results are not shown in the dock;
+    notifications report completion and unclassified pixels.
+
+Only one step of the dock is open at a time, and the next step opens
+automatically after `Apply Scale`, `Add ROI`, or
+`Confirm Leaf & Extract Veins` succeeds. After `Create Order Labels`, painting
+continues, so step 5 stays open.
+
+The key point is that each step is separated explicitly by a user action.
+Drawing a rectangle does not crop, and `Apply Gaussian` does not create
+`vein_mask`. `Apply Otsu` only creates a leaf candidate; the vein mask is
+created after the leaf is confirmed.
+
+## Navigating to the next action
+
+The suggested next action is highlighted with a blue frame and a light
+background. Nothing blinks. The display is switched by `recommend()` in
+`widgets/controls.py`, and the decision is made in
+`WorkflowNavigation.refresh()` in `widgets/navigation.py`. The highlight is
+only guidance; it does not restrict which buttons are enabled or which steps
+can be chosen.
+
+| State | Highlighted action |
+|---|---|
+| No image | `Load Export / Resume`; new images are opened with napari's File > Open, etc. |
+| Image loaded | `Apply Scale` |
+| Calibrated, rectangle ROI drawn | `Add ROI`; before drawing, follow the drawing instructions |
+| Cropped → Gaussian done → leaf candidate | `Apply Gaussian` → `Apply Otsu` → `Confirm Leaf & Extract Veins` |
+| Veins extracted → tidied | `Clean Vein Mask` → `Create Order Labels`; tidying can be skipped |
+| Order labels exist | `Mark Start & End` and `Paint / Edit Orders` |
+| Placing points → two points placed | Instructions for placing points → `Preview Selected Vein` |
+| Valid candidate shown | `Confirm & Paint`; 100% progress alone does not highlight it |
+| After confirmation | Instructions to click the next two points |
+| Order labels exist and the leaf area or export step is open | `Export Measurements` |
+| Export succeeded → edited afterward | `Next Leaf / Reset Analysis` → `Export Measurements` again |
+
+Highlights are removed while computing. Changes to clicks, order, smoothing
+settings, mask, or labels do not suggest confirming an outdated candidate;
+the guidance returns to the step needed. When a saved analysis is resumed,
+the guidance starts from painting rather than image processing.
+
+Whether calibration was done, and a version number for detecting edits after
+an export, are kept per source image. An export whose inputs were edited
+during computation is not presented as a saved copy of the current state.
+Updating or zooming display-only layers such as the crosshairs does not count
+as an edit after saving.
+
+## Scale calibration {#calibration-guide}
+
+Whatever the input method, everything is unified internally as
+`mm_per_pixel`. DPI becomes `25.4 / DPI`, and µm/px is divided by 1000. For a
+scale bar, mm/px comes from the pixel length of the two-point line drawn on a
+dedicated Shapes layer and the entered real length. Calibration is not
+applied if there is no line, more than one line, or a real length of zero or
+less.
+
+The value, method, original input, and unit are saved in the source image's
+metadata and carried over to the crop, `smoothed_image`, `vein_mask`, and
+`order_labels`. Recalibrating updates existing derived layers too. The status
+line shows µm/px, mm/px, and the equivalent DPI computed from mm/px,
+whatever the input method. napari's layer `scale` itself is not changed, so
+display coordinates and ROI cropping stay intact.
+
+After calibration, a magenta display scale bar (`<image name> 10 mm bar`) is
+drawn at the lower left of the image. For small images where 10 mm does not
+fit in 40% of the image width, shorter bars are used in the order 5, 2, 1 mm,
+500, 200, 100 µm. It is for checking the calibration by eye against a ruler,
+not for measuring. Recalibrating updates the same layer without changing the
+selected working layer.
+
+With calibration, the `skeleton.py` helpers add mm columns for length,
+diameter, and local coordinates next to the existing px columns. Without it,
+only px columns appear as before. `order.py`, which measures by order,
+computes length in mm, leaf area in mm², and VLA (mm mm\(^{-2}\)) through the
+existing `pixel_size_mm` argument.
+
+## Overview
+
+In napari it is one dock widget, but the implementation is split by
+responsibility so that people can follow each part.
+
+| File | Role |
+|---|---|
+| `src/leaf_vein_order/_widget.py` | Entry point that re-exports `CropWidget` and constants for the manifest and existing imports |
+| `src/leaf_vein_order/widgets/crop_widget.py` | Assembles the one widget, connects signals, and delegates public methods to each part |
+| `src/leaf_vein_order/widgets/controls.py` | Creates buttons and inputs and manages what is enabled at each step |
+| `src/leaf_vein_order/widgets/navigation.py` | Picks the next suggested action from the current state and highlights buttons and point-placing instructions |
+| `src/leaf_vein_order/widgets/layers.py` | Central management of metadata, layer correspondence, lookup, selection, and removal |
+| `src/leaf_vein_order/widgets/calibration.py` | Calibration UI, scale bar lines, and writing metadata per source image |
+| `src/leaf_vein_order/widgets/roi.py` | Detecting images, the ROI Shapes layer, and creating crops |
+| `src/leaf_vein_order/widgets/mask.py` | Gaussian, Otsu, leaf confirmation, and threshold updates |
+| `src/leaf_vein_order/widgets/mask_cleanup.py` | Explicit tidying of the vein mask |
+| `src/leaf_vein_order/widgets/leaf_boundary.py` | Limits painting and bulk updates of the vein mask to the inside of the confirmed leaf |
+| `src/leaf_vein_order/widgets/order_labels.py` | Creating order labels and preventing painting outside the mask |
+| `src/leaf_vein_order/widgets/endpoint_trace.py` | Two clicks, preview, confirmation, and undoing the last vein |
+| `src/leaf_vein_order/endpoint_trace.py` | Path search on the skeleton and spline estimation of the painted width |
+| `src/leaf_vein_order/auto_order.py` | Skeleton graph and spreading to vein width (also used by semi-automatic tracing), 1° measurement, and the earlier whole-leaf assignment |
+| `src/leaf_vein_order/widgets/measurement.py` | Takes a snapshot of arrays, diagnostics, and metadata and passes it to measurement and export |
+| `src/leaf_vein_order/resume.py` | Validates saved NPY files, ROI, and source image and returns data independent of the GUI |
+| `src/leaf_vein_order/widgets/resume.py` | Restores layers, controls, and display from validated data |
+| `src/leaf_vein_order/crop.py` | Computes where to cut the image array |
+| `src/leaf_vein_order/calibration.py` | Converts DPI, direct values, and scale bars to mm/px |
+| `src/leaf_vein_order/threshold.py` | Grayscale, Gaussian, thresholds, and mask cleanup on NumPy arrays |
+| `src/leaf_vein_order/order.py` | napari-independent validation, aggregation, and export of order labels |
+
+In plain terms, `_widget.py` is the unchanging "front door", `crop_widget.py`
+is the "coordinator" connecting everything, and the rest of `widgets/` are
+the "staff" for each step. `crop.py`, `threshold.py`, and `order.py` are the
+"calculators" that never touch napari's screen.
+
+```{mermaid}
+%%| eval: true
+flowchart TD
+  A["User opens an image in napari"] --> B["roi.py detects the image"]
+  A -.-> A2["Optional: confirm scale calibration, before or after"]
+  B --> C["ROI Shapes layer created automatically"]
+  C --> D["Switch to rectangle drawing mode"]
+  D --> E["User draws a rectangle ROI"]
+  E --> F["roi.py checks the ROI"]
+  F --> G["Is it exactly one rectangle?"]
+  G --> H["User presses Add ROI"]
+  H --> I["add_roi()"]
+  I --> J["rectangle_to_slices()"]
+  J --> K["crop_to_rectangle()"]
+  K --> L["Create or update the cropped Image layer"]
+  L --> M["User presses Apply Gaussian"]
+  M --> N["Create or update smoothed_image only"]
+  N --> O["User presses Apply Otsu"]
+  O --> O1["Check and correct leaf_mask by hand"]
+  O1 --> O2["Confirm Leaf: compute blade area"]
+  O2 --> P["Otsu inside the confirmed leaf: create vein_mask"]
+  P --> Q["Adjust the threshold and update the mask"]
+  Q --> R["User presses Clean Vein Mask"]
+  R --> S["Correct by hand in paint mode"]
+  S --> T["User presses Create Order Labels"]
+  T --> U["Create or reuse order_labels"]
+```
+
+## Registration with napari
+
+napari reads `src/leaf_vein_order/napari.yaml` to find this package's widget.
+
+That file registers `leaf_vein_order._widget:CropWidget` as a widget, so
+opening the plugin from napari's menu creates a `CropWidget`.
+
+## Notes on reading state and data flow
+
+- **Registering correspondences**: `WorkflowLayers.register_leaf()`,
+  `register_smoothed()`, `register_vein_mask()`, and
+  `register_order_labels()` register forward and reverse mappings together.
+  Users can rename layers, so the tables use layer `id`s.
+- **Confirming the leaf**: `confirm_leaf_region()` stores a bool array
+  separate from the editable layer. `confirmed_leaf_mask()` checks that the
+  arrays still match as well as the confirmed flag. If the blade changes by
+  painting, it must be confirmed again.
+- **Export**: `_labels_snapshot()` returns arrays, diagnostic counts, and
+  metadata together. Later steps receive that snapshot and do not read a
+  separate earlier measurement. `last_label_record` and similar names are
+  read-only accessors kept for compatibility.
+- **Resume**: `read_saved_analysis()`, which does not use Qt, first validates
+  arrays, ROI, and source image. `ResumeWorkflow.restore()` then restores
+  image, masks, orders, and controls in turn, using the same
+  `show_for_painting()` as a new analysis so the display matches.
+- **Units**: `*_px` are pixels, settings ending in `*_mm` are millimetres,
+  `rc` are row-column coordinates, and `node_ids` are graph node numbers.
+  `primary_position_index` is an index into the 1° path array, not a
+  cumulative distance. Keep these apart when reading the existing formulas.
+
+## Initializing `CropWidget`
+
+`CropWidget` is the one dock widget handed to napari. The class itself is in
+`widgets/crop_widget.py`; `_widget.py` re-exports it to keep the import path
+unchanged.
+
+Right after it is created, it mainly:
+
+- stores the napari viewer as `self.viewer`;
+- creates buttons, inputs, and the status line in `controls.py`;
+- manages, in `layers.py`, how the scale bar, ROI, crop, smoothed image,
+  mask, and order labels correspond;
+- explicitly passes the shared controls and layer management to the
+  calibration, ROI, mask, and order label parts;
+- connects buttons and Qt signals to each part in `crop_widget.py`;
+- hands both newly added images and already open images to the ROI part.
+
+`add_roi()`, `apply_gaussian_filter()`, `use_otsu_threshold()`,
+`clean_mask()`, and `create_order_labels()` on `CropWidget` can still be
+called by the same names from existing code and tests, but the work is
+delegated to the corresponding step module. The screen stays a single widget
+while the code to read for a fix stays small.
+
+## When an image is added
+
+When an image layer is added, `crop_widget.py` passes the event to the image
+preparation in `roi.py`.
+
+The ROI part checks:
+
+1. whether the added layer is a napari `Image` layer;
+2. whether it is not a crop layer the plugin made itself;
+3. whether it is not already tied to an ROI layer.
+
+Only images that pass get an ROI `Shapes` layer.
+
+The ROI layer carries this metadata:
+
+| metadata | Meaning |
+|---|---|
+| `leaf_vein_order_role = roi_shapes` | This Shapes layer is for ROIs |
+| `source_image = <source image name>` | Which image the ROI was made from |
+
+The layer management in `layers.py` also stores the correspondence between
+the ROI layer and the source image layer. Since the steps do not keep their
+own tables, the rules for finding derived layers and the order of removal can
+be checked in one place.
+
+## When the ROI is edited
+
+When the user draws or edits an ROI, the ROI check in `roi.py` runs. It
+mainly checks two things:
+
+- that there is exactly one ROI;
+- that it is a rectangle.
+
+With zero or two or more ROIs, the status line asks for exactly one
+rectangle. A shape other than a rectangle produces a warning.
+
+Nothing is cropped yet at this stage; it only checks whether everything is
+ready.
+
+## When `Add ROI` is pressed {#roi-guide}
+
+Pressing `Add ROI` makes the public method `CropWidget.add_roi()` delegate to
+the cropping in `roi.py`.
+
+The ROI part first checks, in order:
+
+1. that the selected layer is an ROI Shapes layer;
+2. that the ROI layer is tied to a source image;
+3. that there is exactly one ROI;
+4. that the ROI is a rectangle;
+5. that the ROI overlaps the image.
+
+Only if all pass does it go on to crop, using `rectangle_to_slices()` and
+`crop_to_rectangle()`.
+
+## `rectangle_to_slices()`
+
+`rectangle_to_slices()` converts the vertex coordinates of the ROI into NumPy
+`slice`s.
+
+Suppose a rectangle ROI covers roughly:
+
+| Coordinate | Value |
+|---|---|
+| minimum y | 1.2 |
+| maximum y | 3.7 |
+| minimum x | 2.1 |
+| maximum x | 4.9 |
+
+The function converts this to integer ranges:
+
+| Axis | Result |
+|---|---|
+| y | `slice(1, 4)` |
+| x | `slice(2, 5)` |
+
+The minimum is rounded down with `floor` and the maximum up with `ceil`, so
+pixels inside the ROI are not missed.
+
+An ROI extending outside the image is clipped to the image. An ROI that does
+not overlap the image at all is an error.
+
+The current MVP supports two kinds of image:
+
+- 2D grayscale images
+- 2D RGB/RGBA images
+
+## `crop_to_rectangle()`
+
+`crop_to_rectangle()` actually crops the image array.
+
+It first calls `rectangle_to_slices()` to decide the y and x ranges, then for
+a 2D image cuts:
+
+```python
+image_array[y_slice, x_slice]
+```
+
+When the last axis holds color channels, as in RGB/RGBA, it keeps them:
+
+```python
+image_array[y_slice, x_slice, :]
+```
+
+The returned array is a `.copy()`, so the crop is independent data rather
+than a view into the source image.
+
+## Creating and updating the crop layer
+
+The ROI part adds the cropped image as a napari Image layer. When creating
+it, it sets:
+
+- the layer name `<source image name> ROI`;
+- `rgb=True` for RGB/RGBA images;
+- `translate` to the top-left position of the ROI;
+- metadata marking it as a crop layer.
+
+`translate` makes the crop overlay the ROI position on the source image.
+
+If a crop layer already exists for the same ROI layer, no new layer is added;
+the existing layer's `data` and `translate` are updated.
+
+When the crop is remade, the `smoothed_image`, `vein_mask`, and
+`order_labels` derived from the old crop are removed, so old results do not
+remain over the new range. The crop then becomes the active layer and the
+source image is hidden.
+
+## Creating and updating mask layers {#mask-guide}
+
+Masks are handled by `widgets/mask.py` in explicit steps: `Apply Gaussian`,
+`Apply Otsu`, and `Clean Vein Mask`.
+
+`Apply Gaussian` applies `smooth_image()` from `threshold.py` to the current
+crop Image layer and creates or updates only the `smoothed_image` Image
+layer. No `vein_mask` is created yet. Gaussian sigma starts at 1 and can be
+changed before running.
+
+`Apply Otsu` applies `estimate_leaf_mask()` to the smoothed image and shows
+the first-step leaf candidate as an editable `leaf_mask` Labels layer.
+
+- With `ROI includes background (paper)` on, the class that dominates the ROI
+  border, and is mostly connected to it, is taken as background.
+- If no background is found, or background exclusion is off, the whole ROI is
+  shown as the candidate. The area of a local ROI is not treated as a
+  whole-leaf area.
+- Erase the petiole and debris, check the outline and holes, and press
+  `Confirm Leaf & Extract Veins`. The area is the pixel count of the
+  confirmed mask times the squared calibration (mm/px), and
+  `estimate_vein_threshold(..., leaf_mask=...)` runs inside the same mask.
+- The smaller class is taken as vein, `Invert` is set to match, and
+  `vein_mask` is created. The leaf mask is hidden but kept. Without
+  calibration the area is shown in px² and no physical VLA is computed.
+
+If the leaf is changed after confirmation, re-extraction by threshold,
+measurement, and export are stopped until it is confirmed again.
+Reconfirming replaces the existing vein mask and order labels, so a dialog
+asks to confirm that manual corrections will be lost. Remaking the ROI also
+clears the leaf confirmation. If the calibration changes, the area is
+computed with the new value.
+
+Holes in the leaf candidate are not filled automatically. Check whether they
+are real gaps or staining similar to the background, and correct them by
+hand.
+
+With `Invert threshold` on, pixels at or below the threshold are 1. This is
+meant for images where veins are darker than the background.
+
+After `Confirm Leaf & Extract Veins` has run once, changes to the threshold
+field, slider, and `Invert threshold` update the same mask. To avoid
+repeating heavy work for every UI signal, updates are batched by a
+single-shot timer with a short delay. The timer also checks that the leaf is
+confirmed, so initializing controls or `Apply Gaussian` alone never creates a
+mask.
+
+The mask is a napari Labels layer named `vein_mask`. If a mask already exists
+for the same crop layer, no new layer is added; the existing mask layer's
+`data` and `translate` are updated.
+
+`Clean Vein Mask` passes the small object removal, hole filling, closing, and
+opening settings to `postprocess_mask()` and explicitly tidies the current
+mask. The inputs remain integer pixels, but for calibrated images the labels
+also show the small object and hole areas in mm² and the closing and opening
+radii in µm or mm. The converted values update when the values change, the
+image is recalibrated, or another image is selected. Uncalibrated images show
+px only. After cleanup, automatic threshold updates stop and `vein_mask` stays
+in active paint mode, so later manual corrections are not overwritten by the
+delayed timer.
+
+### Where the vein mask can be edited
+
+`LeafBoundary` in `widgets/leaf_boundary.py` keeps the vein mask inside the
+confirmed leaf. Brush and fill operations are limited before writing, and if
+bulk array assignment or undo puts pixels outside, the update event sets the
+outside back to 0. Painting inside is kept, and only the order labels of
+erased veins are removed by the existing synchronization. Erasing is allowed
+outside the leaf too.
+
+The boundary uses the copy in `WorkflowLayers.leaf_masks` taken at
+confirmation, not the `leaf_mask` being edited, so painting is not cut away.
+Corrections to the leaf still require confirming again. The same limit is
+applied again when a saved analysis is resumed. The number of pixels removed
+outside is kept as `outside_leaf_pixels_removed` in the processing record,
+and the consistency check at export remains.
+
+## Creating the order labels layer {#order-label-guide}
+
+After the mask has been checked, including by hand, pressing
+`Create Order Labels` makes `widgets/order_labels.py` create an
+`order_labels` Labels layer with the same shape as the current `vein_mask`.
+The current widget flow does not create a skeleton layer at this point.
+
+`vein_mask` is then hidden and `order_labels` is set to active paint mode.
+Painting order labels is limited to the checked mask, and if the mask changes
+later, labels outside it are set back to 0.
+
+`vein_mask` is 1 = vein (yellow, opacity 0.5) and 0 = background
+(transparent). The status line shows the fraction painted as vein and warns
+above 45% that the blade or background may have been selected. When
+correcting the mask by hand, painting with label 1 adds veins and the eraser
+(label 0) removes them. Order labels classify the `vein_mask > 0` region and
+initialize it to label 4 (uncertain) when created. If the mask is corrected
+after order labels exist, labels where the mask was removed go back to 0, and
+areas added to the mask become label 4 (uncertain). At export, order labels
+are checked against `vein_mask`, and pixels in the mask with order 0 produce a
+warning. The painting limit and later clipping use the same condition, so if
+the meaning of the mask values ever changes, check `order_labels.py` too.
+
+Since veins are the foreground, "Small object area" in `Clean Vein Mask`
+targets small vein fragments and "Maximum hole area" targets small holes
+inside veins. Large hole filling would also close small meshes (areoles), so
+the default is 50 px.
+
+Order label values are meant as follows.
+
+| label | Meaning |
+|---|---|
+| 0 | Background or not classified |
+| 1 | primary |
+| 2 | secondary |
+| 3 | tertiary |
+| 4 | uncertain / not yet classified |
+
+If an order labels layer of the same shape already exists, it is reused and
+what the user painted is not overwritten.
+
+## Painting 1° and 2° veins one at a time {#endpoint-guide}
+
+1. `Create Order Labels` makes all veins Uncertain (purple).
+2. Choose 1° in `Trace as`, press `Mark Start & End`, and click the base and
+   tip of the midrib.
+3. `Preview Selected Vein` shows the cyan candidate. Order labels are not
+   changed yet.
+4. Check the path, and paint it to the vein width with `Confirm & Paint`. The
+   clicks are cleared and the next two can be placed.
+5. Switch `Trace as` to 2°, click the base where it leaves the midrib and its
+   tip, and repeat.
+6. `Undo Last Vein` reverts the last vein. For 3° veins and details, choose
+   the order in `Paint as` and return to the brush with
+   `Paint / Edit Orders`.
+
+After two points are placed, the points layer switches to `Move Camera`, so
+dragging pans the view. To move an end point, choose `Select Points` on the
+left of napari. Each marker is a set of red corner brackets with a thin 12 px
+cross in the middle. The square formed by the brackets stays 24 px on screen
+at any zoom, and the same square is the area where the point can be selected;
+clicking inside it selects the end point for dragging. A selected end point
+has thicker corner lines while the central cross stays thin. Every line has a
+black outline for visibility. Because line length and width are set in
+screen units, the lines are drawn on a display-only Shapes layer,
+`endpoint crosshairs`. The actual end point coordinates are kept on the
+Points layer as before, and the display lines are not used for measurement.
+If rapid clicking adds a third point or more, the first two are kept and only
+the extra points are removed. To start over, press `Mark Start & End`. After
+confirmation the points are cleared and the next two can be added. This
+clean-up runs after napari finishes updating the points, to avoid recursion
+inside the update event.
+
+`endpoint_trace.py` turns the skeleton of the vein mask into a graph and
+traces the shortest path with cost length ÷ diameter². The first skeleton and
+graph are built in a separate thread and reused while the mask is the same.
+Tracing a 2° vein protects existing 1° labels, limiting detours that run a
+long way along the midrib.
+
+Gaps in the mask are not bridged automatically. Fix them with
+`Edit Vein Mask`, return with `Create Order Labels`, and preview again. If the
+mask, order labels, clicks, or chosen order change after the preview, that
+candidate cannot be confirmed. Undo is not applied either if the affected
+pixels were edited later or the mask has changed.
+
+The confirmed order, click positions, snapped end points, path length, and
+SHA-256 of the mask are saved in `order_labels.endpoint_traces` and carried
+over when the analysis is resumed. The 1° measurement still assumes a single
+midrib and uses the end points of the last confirmed 1° vein.
+
+This interaction follows the live-wire approach in
+[Fig. 3 of phenoVein (Bühler et al., 2015)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3),
+where 2° veins are selected by start and end points on the skeleton. The
+earlier whole-leaf assignment of 1°, 2°, and 3° veins was removed from the
+UI; the old calculation functions and compatibility with saved analyses
+remain.
+
+### Smoothing the painted width {#spline-guide}
+
+`Smooth trace width (spline)` is on by default. The radius is estimated
+against the cumulative distance along the centerline with a cubic smoothing
+spline, with smoothness chosen by GCV. Radii that stand out above the local
+median near junctions are dropped before fitting, which suppresses bumps at
+junctions. The centerline does not move and monotonic thinning is not
+enforced, so gentle swellings and tapering toward the tip remain.
+
+Long paths are evaluated at up to 512 equally spaced points, with distances
+scaled by the typical radius. "Near a junction" means within twice the local
+radius, and a spike is an increase over the local median of more than
+`max(0.5 px, 5%)`. The estimated radius is clipped to the range of the kept
+observed radii, and excluded stretches at the ends are extended with the
+nearest kept value rather than extrapolated.
+
+Paths shorter than five points, or with too few kept points, use the
+original radius. If the spline cannot be computed numerically, linear
+interpolation of the kept values is used. The method actually used, the
+number of dropped points, and the settings are saved in each trace's
+`width_smoothing`, and resuming restores the last on/off setting.
+
+After switching it on or off, press `Preview Selected Vein` again and compare
+before confirming. Painting is limited to the original `vein_mask`, so bumps
+in its outline do not disappear entirely. Pixels already painted are kept
+even outside a new candidate. To replace a confirmed bump, undo the last
+vein or return the pixels to Uncertain, then confirm again.
+
+## Running the export {#export-guide}
+
+`Export Measurements` runs the export in a separate thread, and napari stays
+usable meanwhile (`widgets/measurement.py`).
+
+1. `prepare_export()` reads layers and inputs in the main thread and collects
+   copies of the labels, mask, and source image in an `ExportJob`.
+2. `run_export_job()` skeletonizes, measures lengths, and writes files in a
+   separate thread. It does not touch napari layers or Qt.
+3. When it finishes, a notification appears and the button is restored.
+
+For a whole leaf at 3200 dpi (about 3,900 × 8,400 px), measurement and the
+skeleton table take about 30 seconds. When the whole blade used to end up in
+the mask, skeletonization took over three minutes. Diameters come from
+`distance_transform_edt` (the same "distance to background" as
+`medial_axis`, but faster).
+
+## Metadata for reproducibility
+
+Each export writes `<time>_<image name>_metadata.yaml`, and files from the
+same export share the same prefix. The settings file only holds defaults; in
+practice thresholds are moved with sliders and masks are corrected by hand.
+So the values **actually used** at each step are recorded in layer metadata
+and written out together.
+
+| Item | Contents |
+|---|---|
+| `source_image` | Path, SHA-256, and shape of the source image |
+| `calibration` | mm/px, calibration method, input value, and unit |
+| `leaf_area` | From the confirmed mask: pixel count, SHA-256, specimen state, ROI range, and mm²; from external input: value, unit, and mm² |
+| `order_labels.processing` | ROI range, Gaussian sigma, Otsu value, final threshold and invert, and every Clean Vein Mask run (values each time and whether the mask was edited by hand before it) |
+| `mask_edited_by_hand_after_last_step` | Whether the mask was edited by hand after the last automatic step (judged by a content hash) |
+| `label_pixel_counts` and others | Pixel counts by order, and counts of unclassified and order-0 pixels |
+| `vein_paths` | Number of paths by order |
+| `settings` | The settings file in use and its defaults at that time |
+| `software` | Versions of Python and the main packages |
+
+A mask corrected by hand cannot be reproduced from parameters, so the mask
+itself is also saved as `*_vein_mask.npy`.
+
+## Settings file {#settings-guide}
+
+The defaults of the inputs are read from a YAML settings file when the
+widget opens (`settings.py`). The repository includes
+`leaf_vein_order.example.yaml` with the recommended values.
+
+- If napari is started in the repository folder and `leaf_vein_order.yaml`
+  does not exist, it is created by copying the example. Edit
+  `leaf_vein_order.yaml` to change values.
+- `leaf_vein_order.yaml` is not tracked by git, so your values are never
+  committed and never conflict with updates.
+- To return to the recommended values, copy the example over
+  `leaf_vein_order.yaml` (or use `Reset to Defaults`).
+- When started from another folder, the per-user `config.yaml` is used.
+
+The location of the file in use is shown in the `Settings` section.
+
+| Key | Recommended | Meaning |
+|---|---|---|
+| `display.language` | `en` | Language of the guide messages (`en` or `ja`); choosing **Guide language** in the `Settings` section saves it here |
+| `calibration.method` / `value` | `dpi` / 1200 | Calibration method and value; a resolution at which 2° vein widths can be measured |
+| `scale_bar.length_mm` | 10 | Length of the display bar drawn after Apply Scale |
+| `mask.gaussian_sigma` / `invert_threshold` | 1.0 / false | Smoothing and threshold direction (Apply Otsu overrides the direction) |
+| `mask.exclude_background` | true | Assume the ROI contains background around the leaf and use two-step Otsu |
+| `cleanup.*` | 100 / 50 / 1 / 0 px | Fragment removal, hole filling, closing, opening |
+| `measurement.leaf_area_unit` / `output_dir` | `mm2` / `output` | Leaf area unit and output folder (relative paths are resolved against the start folder) |
+
+Only the keys written in the file override the recommended values. Missing
+keys and invalid values fall back to the recommended values, with a warning
+for invalid ones. `Open Settings File` creates a commented file with the
+recommended values if none exists and opens it, `Reload` applies edits, and
+`Reset to Defaults` restores the recommended file (keeping the old one as
+`*.bak`).
+
+## Measurement and VLA {#measurement-guide}
+
+### Path measurement (1° and 2°)
+
+In the reference protocol (Sack & Scoffoni 2013), 1° and 2° veins are traced
+as segmented lines on the whole-leaf image, and their total length is divided
+by leaf area. `vein_paths.py` implements this method (not shown in the dock
+now). `Draw Vein Paths` creates a `<image name> vein paths` Shapes layer on
+the source image and switches to path drawing mode. Click to place vertices
+and double-click to finish one path.
+
+Each path has an `order` feature (1 or 2), and new paths get the order chosen
+in the dock. Selecting an existing path and switching the order reassigns it
+and updates its color (1° = red-orange, 2° = blue). Length is the sum of
+distances between vertices, with the calibration taken from the source image.
+`Export Measurements` writes `*_path_measurements.csv` (count, length, and
+VLA by order) and `*_path_vertices.csv` with every vertex. 3° veins are
+measured in rectangular sample regions rather than over the whole leaf, so
+they are not part of path measurement.
+
+### Order label measurement
+
+`widgets/measurement.py` calls `measure_order_labels` in `order.py`, which
+skeletonizes labels 1, 2, and 3 separately and adds up skan branch lengths.
+The combined rows (`primary_secondary` = 1 + 2, `major` = 1 + 2 + 3) are sums
+of the single-order lengths. Re-skeletonizing the combined region shortens
+the skeleton at order boundaries and could make major shorter than primary.
+Defining major as 1° to 3° follows Sack & Scoffoni (2013).
+
+In the default flow, leaf area comes from the confirmed leaf mask of the same
+ROI. External input is kept as a separate option and used only when chosen
+explicitly. The area before clearing may be in a different state from the
+specimen's vein length, so it is not confused with a shrinkage correction.
+With the confirmed mask selected, the measured area is shown and the external
+area and unit fields are hidden. They appear only when external input is
+chosen, and their values are kept while switching. An external value entered
+in cm² is multiplied by 100 to give mm². VLA is
+`length_mm / leaf_area_mm2`, and `apply_leaf_area` can replace only the leaf
+area while keeping the lengths. The `leaf_area_source` column in the CSV
+records where the area came from (`input` or `leaf_mask`). Pixels left at
+label 4 count toward no order, and their number is reported as a warning.
+
+## Cases that produce warnings or errors
+
+In these cases, cropping does not proceed and a warning or error appears.
+
+| Situation | Reason |
+|---|---|
+| Calibration value is zero or less, NaN, or inf | Cannot be converted safely to real units |
+| No scale bar line, or two or more | Cannot decide which line length to use |
+| A layer other than the ROI layer is selected | Unclear which ROI to use |
+| No ROI | Nothing to crop |
+| Two or more ROIs | The MVP supports only one |
+| The ROI is not a rectangle | The MVP supports only rectangles |
+| The ROI does not overlap the image | No pixels to crop |
+| The image is not 2D grayscale or RGB/RGBA | Outside the MVP's scope |
+| `Apply Gaussian` pressed before a crop layer exists | No image to smooth |
+| Before `Apply Gaussian` | The `Apply Otsu` control is still disabled |
+| `Clean Vein Mask` or `Create Order Labels` pressed before `vein_mask` exists | No mask to process |
+| The crop contains NaN or inf | Threshold calculation cannot be trusted |
+
+## What the tests check
+
+`tests/test_calibration.py` checks conversion from DPI, µm/px, mm/px, and a
+hand-drawn scale bar, rejection of invalid values, and that only the
+calibration metadata can be copied to derived layers.
+
+`tests/test_crop.py` checks the napari-independent cropping:
+
+- fractional coordinates become correct slices with `floor` and `ceil`;
+- ROIs extending outside the image are clipped to it;
+- color channels of RGB images are kept;
+- empty ROIs and ROIs outside the image are errors;
+- unsupported image shapes are errors.
+
+`tests/test_threshold.py` checks the napari-independent thresholding:
+
+- grayscale images are used as float 2D arrays as they are;
+- RGB/RGBA images can be converted to grayscale;
+- Gaussian smoothing returns a 2D image of the same shape;
+- manual thresholds can make masks of both bright and dark foregrounds;
+- the Otsu threshold separates a simple bimodal image;
+- small object removal, hole filling, closing, and opening tidy the mask;
+- unsupported image shapes are errors.
+
+No skeleton layer is added when manual classification starts, but automatic
+order judgment and export skeletonize internally. The standalone calculation
+helpers are checked in `tests/test_skeleton.py`:
+
+- a skeleton image can be made from a 2D mask;
+- integer masks in Labels form treat pixels above 0 as foreground;
+- empty masks and non-2D inputs are errors;
+- with calibration, mm columns for length, diameter, and local coordinates are
+  added without changing the existing px columns.
+
+`tests/test_widget_import.py` checks the compatibility of public imports. Tests
+of user actions are split into `test_widget_controls.py`,
+`test_widget_calibration.py`, `test_widget_masks.py`,
+`test_widget_order_labels.py`, `test_widget_export.py`, and
+`test_widget_resume.py`. The shared viewer fixture is in `tests/conftest.py`,
+and helpers that advance through the steps are in `tests/widget_helpers.py`.
+They check, among other things, that:
+
+- after `Add ROI` the crop becomes active and the source image is hidden;
+- `Apply Gaussian` creates only `smoothed_image`, with no `vein_mask` yet;
+- `Apply Otsu` creates only the leaf candidate, and the vein mask is created
+  after the leaf is confirmed and can be updated from the threshold UI;
+- the mask stays in active paint mode after `Clean Vein Mask`;
+- order labels cannot be painted outside the mask, and existing manual labels
+  are not overwritten when recreated;
+- remaking the ROI removes old derived layers;
+- calibration from numeric input and hand-drawn scale bars is inherited by
+  derived layers and replaced on recalibration.
+
+## Reading order for development
+
+Start by choosing the feature you want in the [feature guide](#feature-guide).
+The following order is for reading the whole in detail.
+
+1. Check the user's actions in `README.md`.
+2. Check the widget registration in `src/leaf_vein_order/napari.yaml`.
+3. Check the public entry point kept for compatibility in
+   `src/leaf_vein_order/_widget.py`.
+4. In `widgets/crop_widget.py`, see how the one widget is assembled, how
+   signals are connected, and how work is delegated to each step.
+5. In `widgets/controls.py`, see the UI parts and how they are enabled and
+   disabled.
+6. In `widgets/layers.py`, see the rules for metadata, layer correspondence,
+   active/visible state, and removal.
+7. In `widgets/calibration.py` and `calibration.py`, see the calibration UI,
+   metadata, and mm/px conversion.
+8. In `widgets/roi.py` and `crop.py`, see image addition, ROI editing, and
+   cropping.
+9. In `widgets/mask.py` and `threshold.py`, see the flow of Gaussian, Otsu,
+   the timer, and cleanup.
+10. In `widgets/order_labels.py`, see how order labels are created and how
+    painting is limited; if needed, see validation, aggregation, and export
+    in `order.py`. For the two clicks, read `widgets/endpoint_trace.py`; for
+    the path and width calculation, read `endpoint_trace.py`.
+11. In `widgets/measurement.py`, see how arrays, diagnostics, and metadata in
+    the GUI are copied into a `LabelsSnapshot` and exported in the
+    background.
+12. See validation of saved files in `resume.py`, and restoring layers,
+    controls, and display in `ResumeWorkflow` in `widgets/resume.py`.
+13. In the feature-specific `tests/test_widget_*.py`, check that each action
+    is wired to saving and resuming.
+
+## Summary
+
+The current implementation covers ROI selection, calibration, confirming the
+leaf, editing the vein mask, painting orders, computing length and VLA, and
+resuming saved analyses. Because people check the mask and orders along the
+way, automatic results are also checked before being used for measurement.
+
+By design, the napari-dependent code is split into UI, layer management, ROI,
+mask, and order labels, and kept apart from the NumPy-based calculations.
+Start from `_widget.py` for manifest compatibility, `crop_widget.py` for how
+the widget is wired, and the corresponding module for each step; there is no
+need to search a single file from end to end.
+
+The confirmed leaf mask is saved at export as `*_leaf_mask.npy`. Path
+measurement on whole leaves does not reuse the ROI area automatically; specify
+an external area explicitly.

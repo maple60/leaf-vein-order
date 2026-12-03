@@ -67,7 +67,7 @@ ICCプロファイルはRGB値の色としての解釈を伝える情報であ�
 プレビュー前の画面で、原稿種、ポジフィルム、48bitカラー、2400 dpi、等倍・100%、画像補正オフを確認し、［プレビュー］を押す。
 原稿サイズや出力サイズの幅・高さは取り込み枠に応じて変わるので、画面例の数値に合わせる必要はない。
 
-![プレビュー前のEPSON Scan設定画面。2400 dpi、48bitカラー、等倍で取り込む。](images/scanning_protocol/01_scan_settings.png){#fig-scan-settings width=382px}
+![プレビュー前のEPSON Scan設定画面。2400 dpi、48bitカラー、等倍で取り込む。](../images/scanning-protocol/01_scan_settings.png){#fig-scan-settings width=382px}
 
 ### 2. プレビュー画像で範囲を指定してスキャンを押す
 
@@ -77,7 +77,7 @@ ICCプロファイルはRGB値の色としての解釈を伝える情報であ�
 
 範囲を確認したら、EPSON Scanの設定画面にある［スキャン］を押す。
 
-![プレビュー画像で手動指定した取り込み枠。点線の矩形内が本スキャンの対象となる。](images/scanning_protocol/02_preview_region.png){#fig-scan-preview width=600px}
+![プレビュー画像で手動指定した取り込み枠。点線の矩形内が本スキャンの対象となる。](../images/scanning-protocol/02_preview_region.png){#fig-scan-preview width=600px}
 
 ### 3. 保存ファイルの設定を確認して本スキャンする
 
@@ -88,7 +88,7 @@ ICCプロファイルはRGB値の色としての解釈を伝える情報であ�
 ［OK］を押すと本スキャンが始まる。2400 dpi・48bitカラーでの取り込みは時間がかかるため、完了を待つ。
 画像はこの画面で指定した保存先に出力される。画面例では［ピクチャ］だが、実際の標本画像の保存先はデータ管理用フォルダーに合わせて選ぶ。
 
-![保存ファイルの設定。保存先とファイル名、TIFF形式および詳細を確認してOKを押す。](images/scanning_protocol/03_file_save_settings.png){#fig-scan-save width=458px}
+![保存ファイルの設定。保存先とファイル名、TIFF形式および詳細を確認してOKを押す。](../images/scanning-protocol/03_file_save_settings.png){#fig-scan-save width=458px}
 
 ### 画像とスケールの確認
 
@@ -99,7 +99,7 @@ ICCプロファイルはRGB値の色としての解釈を伝える情報であ�
 原画像を残し、色チャンネル選択、コントラスト調整、二値化などは別ファイルまたは解析処理として行う。
 JPEGからTIFFへの変換では、JPEG圧縮で失われた情報は戻らない。JPEGで取得した試行画像とTIFF原画像は区別する。
 
-このページの説明用スクリーンショットは、リポジトリ内の `notebooks/images/scanning_protocol/` にPNG形式で保存する。
+このページの説明用スクリーンショットは、リポジトリ内の `docs/images/scanning-protocol/` にPNG形式で保存する。
 ページから相対パスで参照し、文書と一緒に管理する。測定対象となる標本のTIFF原画像とは保存先を分ける。
 
 ## ファイル名と取得記録

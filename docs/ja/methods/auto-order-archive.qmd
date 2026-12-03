@@ -9,7 +9,7 @@ title: "補足資料：葉全体の次数の一括自動振り分け（アーカ
 現在の UI から外しています。計算関数と、この方法で保存した過去の Export を読み込む互換性だけを残しています。
 
 現行版では、1次脈・2次脈を **1本ずつ、始点と終点の2点を指定して** 追跡し、3次脈は手で塗ります。
-現行の方法は [葉脈 mask と次数の半自動追跡のアルゴリズム](vein_order_algorithms.qmd) を参照してください。
+現行の方法は [葉脈 mask と次数の半自動追跡のアルゴリズム](vein-tracing.qmd) を参照してください。
 このページは、過去の方法の記録と、実データでの数値例（1〜3節）の補足資料として残しています。
 :::
 
@@ -20,7 +20,7 @@ title: "補足資料：葉全体の次数の一括自動振り分け（アーカ
 現在のExportでは、1次脈は基部・先端間の太さ優先の1本の経路で測り、
 2次・3次脈は各ラベル領域の骨格枝を合算します。
 以下の `prune_spurs` による枝刈りは、現在のExportでは実行していません。
-現在の操作・計測方法は [操作の流れ](workflow_overview.qmd) を参照してください。
+現在の操作・計測方法は [使い方](../user-guide.qmd) を参照してください。
 :::
 
 このノートは、napari プラグインの中で動いている計算を、数式と実データでの振る舞いから説明します。
@@ -77,7 +77,7 @@ from leaf_vein_order.threshold import (
 # 手元のスキャン画像の場所に置き換える（この画像はリポジトリに含めていない）
 SCAN = Path("path/to/20260719_konara_tomakomai_244_01_3200dpi_kleaf_011.jpg")
 plt.rcParams["font.family"] = ["Yu Gothic", "Meiryo", "sans-serif"]  # 図の日本語
-FIG = Path("figures/auto_order")
+FIG = Path("figures/auto-order")
 FIG.mkdir(parents=True, exist_ok=True)
 ROI = (slice(230, 4088), slice(42, 8452))  # napari の ROI と同じ範囲
 MM_PER_PX = 25.4 / 3200
@@ -172,7 +172,7 @@ fig.tight_layout(); fig.savefig(FIG / "otsu_two_step.png", dpi=100)
   - 2回目 $t_2 = 89.7$。少ない側は暗い側で、葉脈は葉の 25.2%。
 - 葉身の内側だけの ROI（約 1,500 × 3,000 px）：背景は見つからず1段階に戻り、暗い側の 21.8% が葉脈になりました。
 
-![1段階と2段階の Otsu。左は明るさのヒストグラム（灰色は ROI 全体、緑は葉の画素だけ）。](figures/auto_order/otsu_two_step.png)
+![1段階と2段階の Otsu。左は明るさのヒストグラム（灰色は ROI 全体、緑は葉の画素だけ）。](../../figures/auto-order/otsu_two_step.png)
 
 ### 結果の読み方
 
@@ -302,7 +302,7 @@ fig.tight_layout(); fig.savefig(FIG / "chain_length_bias.png", dpi=100)
 
 測った長さ / 本当の長さは、0° と 45° で 1.000、最大は 22.5° のとき 1.082 でした。
 
-![直線を画素の鎖で測ったときの長さの比](figures/auto_order/chain_length_bias.png)
+![直線を画素の鎖で測ったときの長さの比](../../figures/auto-order/ja/chain_length_bias.png)
 
 ### 結果の読み方
 
@@ -432,7 +432,7 @@ fig.tight_layout(); fig.savefig(FIG / "secondary_gauge.png", dpi=100)
 - 10 px 以上の枝は 24 本で、これは目で数えた2次脈の本数（両側で約 25 本）とほぼ一致します。
 - 「近くで最も太い枝の 7 割以上」の条件では、51 本が2次脈の候補になりました。
 
-![左：輪を横切る枝の付け根の太さ。右：1次脈に沿った位置と太さ。](figures/auto_order/secondary_gauge.png)
+![左：輪を横切る枝の付け根の太さ。右：1次脈に沿った位置と太さ。](../../figures/auto-order/secondary_gauge.png)
 
 #### 結果の読み方
 
@@ -528,7 +528,7 @@ plt.imsave(FIG / "auto_order_result.png", np.clip(rgb, 0, 1))
 | 1次+2次 | 422.4 mm |
 | 不確定（手で塗る） | 3,610.5 mm |
 
-![自動振り分けの結果。赤 = 1次脈、青 = 2次脈、紫 = 不確定（手で塗る）。](figures/auto_order/auto_order_result.png)
+![自動振り分けの結果。赤 = 1次脈、青 = 2次脈、紫 = 不確定（手で塗る）。](../../figures/auto-order/auto_order_result.png)
 
 #### 結果の読み方
 
@@ -720,11 +720,11 @@ for region, step, name in (((slice(None), slice(None)), 4, "tertiary_result.png"
 | 7.0 px（56 µm） | 1,252 mm |
 | 8.0 px（64 µm） | 992 mm |
 
-![残りの区間の太さの分布（長さで重み付け）と、3次脈とした範囲](figures/auto_order/tertiary_gauge.png)
+![残りの区間の太さの分布（長さで重み付け）と、3次脈とした範囲](../../figures/auto-order/tertiary_gauge.png)
 
-![3次脈の推定まで入れた結果。赤 = 1次脈、青 = 2次脈、緑 = 3次脈、紫 = 不確定。](figures/auto_order/tertiary_result.png)
+![3次脈の推定まで入れた結果。赤 = 1次脈、青 = 2次脈、緑 = 3次脈、紫 = 不確定。](../../figures/auto-order/tertiary_result.png)
 
-![中央付近の拡大](figures/auto_order/tertiary_zoom.png)
+![中央付近の拡大](../../figures/auto-order/tertiary_zoom.png)
 
 #### 結果の読み方
 

@@ -28,7 +28,7 @@ jobs:
         uses: quarto-dev/quarto-actions/setup@v2
 
       - name: Render website
-        run: quarto render --no-execute
+        run: quarto render docs --no-execute
 
       - name: Setup Pages
         if: github.event_name != 'pull_request'
@@ -38,7 +38,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: docs/_site
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

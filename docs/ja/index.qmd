@@ -1,0 +1,31 @@
+---
+title: "Leaf Vein Order"
+toc: false
+---
+
+Leaf Vein Order は、透明化した葉のスキャン画像から、次数別の葉脈長と葉面積あたりの
+葉脈長（VLA）を測る [napari](https://napari.org/stable/) プラグインです。
+ソースコードとインストール方法は
+[maple60/leaf-vein-order](https://github.com/maple60/leaf-vein-order) にあります。
+
+このドキュメントは日本語と[英語](../index.qmd)で読めます。
+
+## アプリの使い方
+
+- [使い方](user-guide.qmd)：widget の各手順の詳細
+
+## 画像の準備と次数の判断
+
+- [スキャン手順](scanning-protocol.qmd)：GT-X980 での葉脈標本のスキャン
+- [葉脈の見分け方](venation-guide.qmd)：1〜3次脈の判断の目安
+
+## 手法
+
+- [葉脈 mask と次数の半自動追跡のアルゴリズム](methods/vein-tracing.qmd)
+- [葉脈の抽出](methods/skeletonization.qmd)
+- [補足資料：葉全体の次数の一括自動振り分け（アーカイブ）](methods/auto-order-archive.qmd)
+
+## 開発
+
+- [開発](development/index.qmd)：セットアップ、テスト、コードの構成、ドキュメント、スタンドアロン版のビルド
+- [コードの読み方](development/code-walkthrough.qmd)：アプリの各手順と、その裏で動く関数の流れ

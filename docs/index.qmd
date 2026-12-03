@@ -1,0 +1,31 @@
+---
+title: "Leaf Vein Order"
+toc: false
+---
+
+Leaf Vein Order is a [napari](https://napari.org/stable/) plugin for
+measuring vein length and vein length per area (VLA) by vein order from scans
+of cleared leaves. Source code and installation:
+[maple60/leaf-vein-order](https://github.com/maple60/leaf-vein-order).
+
+This documentation is available in English and [Japanese](ja/index.qmd).
+
+## Using the app
+
+- [User guide](user-guide.qmd): every step of the widget in detail
+
+## Preparing images and judging vein orders
+
+- [Scanning protocol](scanning-protocol.qmd): scanning cleared leaves on the GT-X980
+- [Telling veins apart](venation-guide.qmd): how to judge 1° to 3° veins
+
+## Methods
+
+- [Algorithms for the vein mask and semi-automatic order tracing](methods/vein-tracing.qmd)
+- [Extracting veins](methods/skeletonization.qmd)
+- [Supplement: assigning vein orders to the whole leaf at once (archived)](methods/auto-order-archive.qmd)
+
+## Development
+
+- [Development](development/index.qmd): setup, tests, code layout, documentation, and standalone builds
+- [Code walkthrough](development/code-walkthrough.qmd): each step of the app and the functions behind it

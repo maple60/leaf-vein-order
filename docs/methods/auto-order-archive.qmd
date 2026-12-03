@@ -1,0 +1,1023 @@
+---
+title: "Supplement: assigning vein orders to the whole leaf at once (archived)"
+---
+
+::: {.callout-important}
+## This feature is archived in the current version
+
+The method described here, "assigning the 1°, 2°, and 3° veins of the whole
+leaf at once from two clicks at the base and the apex" (section 4), has been
+removed from the current UI. Only the calculation functions and the ability
+to read past exports made with this method remain.
+
+The current version traces 1° and 2° veins **one at a time from a start and
+an end click**, and 3° veins are painted by hand. For the current method, see
+[Algorithms for the vein mask and semi-automatic order tracing](vein-tracing.qmd).
+This page is kept as a record of the earlier method and as a supplement with
+numerical examples on real data (sections 1–3).
+:::
+
+## Purpose
+
+::: {.callout-note}
+The numbers and the spur-removal comparison in this note come from an
+earlier implementation. Current exports measure the 1° vein along a single
+width-favoring path between the base and the apex, and add up the skeleton
+branches of each label region for 2° and 3° veins. The pruning with
+`prune_spurs` below is not run in current exports. For the current steps and
+measurements, see the [user guide](../user-guide.qmd).
+:::
+
+::: {.callout-note}
+## About the figures
+
+The figures on this page were produced from a real scan by the Japanese
+version of this note, so their labels are in Japanese. Each caption gives the
+English for the labels. The scan is not included in the repository.
+:::
+
+This note explains, with equations and behavior on real data, the
+calculations that ran inside the napari plugin. It covers four parts:
+
+1. The two-step Otsu vein mask (`threshold.py`)
+2. How the skeleton and diameter (width) are found (`skeleton.py`, `auto_order.py`)
+3. Automatic assignment of 1° and 2° veins (`auto_order.py`)
+4. Length and VLA (`order.py`)
+
+The real data is one cleared leaf of *Quercus serrata* scanned at 3200 dpi.
+Its 2° veins run straight into the teeth (craspedodromous).
+
+## Notation
+
+This note uses the following symbols.
+
+| Symbol | Meaning |
+|---|---|
+| $I(p)$ | Brightness of pixel $p$ (grayscale, Gaussian-smoothed; 0–255 for 8-bit images) |
+| $M$ | Vein mask (the set of pixels where vein = 1) |
+| $S$ | Skeleton of $M$ (the set of centerline pixels) |
+| $d(p)$ | Vein diameter (px) at pixel $p$ |
+| $G=(V,E)$ | Graph with skeleton pixels as vertices and neighboring pixels joined by edges |
+| $\ell(u,v)$ | Edge length (1 for horizontal or vertical neighbors, $\sqrt2$ for diagonal ones) |
+| $s$ | Calibration (mm/px); at 3200 dpi, $s = 25.4/3200 = 0.0079375$ |
+
+## Setup
+
+### Code
+
+Set the image location, the ROI, and the positions of the two clicks here.
+The click positions are in "cropped image coordinates" (row, column), as in
+napari.
+
+```{python}
+import time
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+from scipy import ndimage
+from skimage import io
+from skimage.morphology import remove_small_holes, remove_small_objects
+
+from leaf_vein_order.auto_order import auto_assign_orders
+from leaf_vein_order.order import measure_order_labels
+from leaf_vein_order.threshold import (
+    estimate_vein_threshold,
+    otsu_threshold,
+    smooth_image,
+    threshold_image,
+    to_grayscale,
+)
+
+# Replace with the location of your scan (this image is not in the repository)
+SCAN = Path("path/to/20260719_konara_tomakomai_244_01_3200dpi_kleaf_011.jpg")
+FIG = Path("figures/auto-order")
+FIG.mkdir(parents=True, exist_ok=True)
+ROI = (slice(230, 4088), slice(42, 8452))  # same range as the napari ROI
+MM_PER_PX = 25.4 / 3200
+BASE, APEX = (1956, 7447), (1844, 195)  # leaf base and tip of the 1° vein (cropped coordinates)
+
+gray = to_grayscale(io.imread(SCAN))
+crop = gray[ROI]
+smooth = smooth_image(crop, 1.0)
+print("ROI size:", crop.shape)
+```
+
+## 1. Two-step Otsu vein mask
+
+Cropping an ROI from the scan first separates background from leaf. A single
+thresholding pass therefore cannot isolate the veins inside the leaf. Instead,
+a two-step Otsu threshold is used: first split leaf from background, then
+split veins from blade within the leaf. The current GUI does not run both
+steps automatically in a row: `Apply Otsu` shows a leaf candidate, and after
+it is corrected by hand, `Confirm Leaf & Extract Veins` computes that leaf
+area and runs the second Otsu. The numerical example below compares the
+algorithms using the automatic candidate as is.
+
+### Purpose
+
+Choose the threshold that separates vein pixels from everything else (blade
+and background paper), and also which side of the threshold is vein.
+
+### Method
+
+**Otsu's method** picks a threshold $t$ that splits the brightness histogram
+into two groups. It chooses $t$ so that the means of the two groups are as
+far apart as possible while both groups keep enough pixels. In equation form,
+$t$ maximizes the **between-class variance**:
+
+$$
+t^{*} = \arg\max_t \; \omega_0(t)\,\omega_1(t)\,\bigl(\mu_0(t) - \mu_1(t)\bigr)^2
+$$
+
+Here $\omega_0, \omega_1$ are the fractions of pixels in the dark and bright
+groups, and $\mu_0, \mu_1$ their mean brightness. Since nobody has to pick
+the threshold, the result is more reproducible.
+
+The problem is that an ROI around the whole leaf contains **three** groups:
+dark veins, the mid-gray blade, and bright paper. Otsu only splits two
+groups, so it separates the largest difference, "leaf versus paper". Otsu is
+therefore used twice.
+
+1. **First pass**: run Otsu on the whole image and split it at $t_1$ into
+   "leaf" and "background". The background is the side with more pixels on
+   the ROI border.
+2. **Is it really background?**: if at least 80% of the pixels on the
+   background side belong to connected components touching the ROI border,
+   treat it as real background (paper). In an ROI entirely inside the blade,
+   the bright side (blade) is split into small meshes enclosed by veins
+   (areoles) that do not reach the border, so this condition tells the two
+   cases apart.
+3. **Second pass**: run Otsu on the leaf pixels only, and split veins from
+   blade at $t_2$.
+4. **Which side is vein**: the **smaller side** within the leaf is vein. If
+   the dark side is smaller, set `Invert` (dark pixels are vein).
+
+Finally, the mask is the pixels on the vein side that lie inside the leaf.
+When the dark side is vein:
+
+$$
+M = \{\,p \mid I(p) \le t_2\,\} \cap \text{leaf}
+$$
+
+### Code
+
+Compare one-step and two-step Otsu on the same image.
+
+```{python}
+t_one = otsu_threshold(smooth)
+one_step_dark = smooth <= t_one
+
+est = estimate_vein_threshold(smooth, exclude_background=True)
+leaf = est.leaf_mask
+vein_raw = threshold_image(smooth, est.threshold, invert=est.invert) & leaf
+print(f"One step: t = {t_one:.3f}, dark side = {one_step_dark.mean():.1%} of ROI")
+print(f"Two steps: t1 = {est.leaf_threshold:.3f}, leaf = {leaf.mean():.1%} of ROI")
+print(f"           t2 = {est.threshold:.3f}, vein side = {est.vein_side}, "
+      f"veins = {est.vein_fraction:.1%} of leaf")
+
+inner = smooth_image(gray[1400:2900, 2500:5500], 1.0)
+est_inner = estimate_vein_threshold(inner, exclude_background=True)
+print(f"ROI inside the blade: background found = {est_inner.leaf_mask is not None}, "
+      f"vein side = {est_inner.vein_side}, veins = {est_inner.vein_fraction:.1%}")
+
+fig, ax = plt.subplots(1, 3, figsize=(15, 3.6))
+ax[0].hist(smooth.ravel(), bins=200, color="0.4")
+ax[0].hist(smooth[leaf].ravel(), bins=200, color="#03af7a", alpha=0.6, label="leaf pixels")
+for value, name, color in ((t_one, "one step / t1", "k"), (est.threshold, "t2", "#ff4b00")):
+    ax[0].axvline(value, color=color, ls="--", label=name)
+ax[0].set_xlabel("brightness"); ax[0].set_ylabel("pixel count"); ax[0].legend(frameon=False)
+ax[1].imshow(one_step_dark[::8, ::8], cmap="gray"); ax[1].set_title("One-step Otsu (dark side)")
+ax[2].imshow(vein_raw[::8, ::8], cmap="gray"); ax[2].set_title("Two-step Otsu (veins)")
+for a in ax[1:]:
+    a.set_axis_off()
+fig.tight_layout(); fig.savefig(FIG / "otsu_two_step.png", dpi=100)
+```
+
+### Result
+
+Output of the run (brightness 0–255):
+
+- One-step Otsu: $t = 172.0$. The dark side is 53.8% of the ROI.
+- Two-step Otsu:
+  - First pass $t_1 = 172.0$. The leaf is 53.8% of the ROI.
+  - Second pass $t_2 = 89.7$. The smaller side is the dark side; veins are
+    25.2% of the leaf.
+- ROI inside the blade only (about 1,500 × 3,000 px): no background was
+  found, so it fell back to one step, and 21.8% on the dark side became
+  vein.
+
+![One-step and two-step Otsu. Left: brightness histogram (gray: whole ROI; green: leaf pixels only). Japanese labels: 葉の画素 = leaf pixels, 1段階 = one step, 明るさ = brightness, 画素数 = pixel count; center: one-step Otsu (dark side); right: two-step Otsu (veins).](../figures/auto-order/otsu_two_step.png)
+
+### Reading the result
+
+The histogram has three peaks. The tall peak near 245 is paper, the one near
+120 is blade, and the long darker tail is veins.
+
+The one-step Otsu threshold (172) falls in the valley between paper and
+leaf. Taking the dark side (53.8%) as the mask selects **the whole blade**,
+as in the center panel. This is why exports used to contain the whole blade
+as the mask.
+
+The second step chooses the threshold again from the leaf pixels only (the
+green histogram). $t_2 = 89.7$ falls in the dark tail of the blade peak, and
+only the vein network remains, as in the right panel. Veins at 25.2% of the
+leaf is close to the value for an ROI inside the blade (21.8%), which
+suggests the same group was selected.
+
+### Cautions
+
+- The assumption that "veins are the smaller side within the leaf" can fail
+  in leaves with dense venation or when the mask is too thick. napari shows
+  the vein fraction in the status line and warns above 45%.
+- The background test (80% connected to the border) is empirical. If the
+  leaf touches the ROI border along a long stretch, the paper is split at
+  the border and the result may change.
+- In specimens imaged in transmitted light, veins appear dark. In fresh
+  leaves imaged in reflected light it may be the other way round, but since
+  the "smaller side" decides, no direction needs to be set.
+
+## 2. Skeleton and diameter
+
+### Purpose
+
+To measure vein length and width, find the centerline (skeleton) of the mask
+and the diameter at each point.
+
+### Method
+
+**Skeletonization** peels pixels from the outside one layer at a time while
+keeping connectivity, leaving a one-pixel-wide centerline. It is implemented
+with scikit-image's `skeletonize` function in Python.
+
+The **diameter** comes from the **Euclidean distance transform** (EDT). The
+EDT is an image in which each pixel of the mask holds the distance to the
+nearest background pixel. On the centerline this distance is the vein
+radius, so the diameter is
+
+$$
+d(p) = 2\,\mathrm{EDT}_M(p)
+$$
+
+The distance from `medial_axis` was used before; the definition is the same
+and the EDT is faster, so it was replaced.
+
+The skeleton is handled as a **graph**: skeleton pixels are vertices, and
+8-connected neighboring pixels are joined by edges. It is implemented with
+skan's `Skeleton` in Python.
+
+Edge length $\ell$ is 1 for horizontal or vertical neighbors and $\sqrt2$ for
+diagonal ones.
+
+### Code
+
+The mask cleanup uses the same recommended values as napari's `Clean Mask`
+(remove specks of 100 px or less, fill holes of 50 px or less).
+
+```{python}
+vein = remove_small_holes(remove_small_objects(vein_raw, 100), 50)
+from leaf_vein_order.auto_order import _VeinGraph  # internal function, used for explanation
+from leaf_vein_order.skeleton import drop_isolated_pixels
+from skimage.morphology import skeletonize
+
+skeleton = drop_isolated_pixels(skeletonize(vein).astype(np.uint8)).astype(bool)
+diameter = 2.0 * ndimage.distance_transform_edt(vein)
+graph = _VeinGraph(skeleton, diameter)
+print(f"mask = {vein.mean():.1%} of ROI, skeleton = {skeleton.sum():,} px, vertices = {graph.n:,}")
+values, counts = np.unique(np.round(graph.diameter[graph.diameter < 10], 1), return_counts=True)
+print("Diameter values on the skeleton (below 10 px):", values[:12].tolist())
+```
+
+### Result
+
+- The mask (after cleanup with the recommended `Clean Mask` values) is 13.3%
+  of the ROI.
+- The skeleton has 486,213 px, which became 486,213 vertices.
+- The diameter values on the skeleton (below 10 px) were discrete: 2.0, 2.8,
+  4.0, 4.5, 5.7, 6.0, 6.3, 7.2, 8.0, …
+
+### Reading the result
+
+Diameters take discrete values because the EDT only measures distances
+between pixel centers (values of the form $\sqrt{a^2+b^2}$). For example, no
+value between 4.0 and 4.5 occurs.
+
+At 3200 dpi one pixel is about 7.9 µm, so a 4 px vein is about 32 µm and
+6 px about 48 µm. The width of thin veins can only be distinguished within
+this coarse step.
+
+### Cautions
+
+- Diameters are measured on the pixel grid, so the relative error grows for
+  thinner veins. For a 4 px vein (about 32 µm at 3200 dpi), 1 px is 25%. At
+  1200 dpi even 2° veins are only a few pixels wide, which makes width
+  comparisons hard.
+- At junctions two veins overlap and the EDT grows (junction bulge). Widths
+  are therefore measured away from junctions (section 4.2).
+
+## 3. Length and VLA
+
+### Purpose
+
+Find the total vein length $L_k$ of each order and the **VLA** (vein length
+per area).
+
+### Method
+
+The region labeled with order $k$ is skeletonized and split into branches
+(stretches between junctions and end points). The length of each branch is
+the sum of distances between neighboring pixels.
+
+$$
+L_k = s \sum_{\text{branch } b} \;\sum_{(u,v) \in b} \ell(u,v) \quad [\text{mm}],
+\qquad
+\mathrm{VLA}_k = \frac{L_k}{A} \quad [\text{mm mm}^{-2}]
+$$
+
+$A$ is the leaf area (mm²) measured on a scan of the fresh leaf before
+clearing. The 1° + 2° and major (1° to 3°) rows are the **sum** of the
+per-order $L_k$. Re-skeletonizing the combined region let the skeleton cut
+corners at order boundaries, which could make major shorter than primary.
+
+### Code
+
+Check the error of this way of measuring length by drawing slanted lines.
+
+```{python}
+from skimage.draw import line
+from skan import Skeleton
+from skan.csr import summarize
+
+angles = np.linspace(0, 45, 19)
+ratios = []
+for angle in angles:
+    length = 400
+    r1 = int(round(10 + length * np.sin(np.radians(angle))))
+    c1 = int(round(10 + length * np.cos(np.radians(angle))))
+    img = np.zeros((450, 450), np.uint8)
+    rr, cc = line(10, 10, r1, c1)
+    img[rr, cc] = 1
+    measured = summarize(Skeleton(img), separator="-")["branch-distance"].sum()
+    ratios.append(measured / np.hypot(r1 - 10, c1 - 10))
+ratios = np.array(ratios)
+print("measured / true length: min", ratios.min().round(3), "max", ratios.max().round(3),
+      "(max at", angles[ratios.argmax()], "degrees)")
+fig, ax = plt.subplots(figsize=(5, 3.2))
+ax.plot(angles, ratios, "o-", c="0.3")
+ax.axhline(1, c="k", lw=0.8)
+ax.set_xlabel("line angle (degrees)"); ax.set_ylabel("measured length / true length")
+fig.tight_layout(); fig.savefig(FIG / "chain_length_bias.png", dpi=100)
+```
+
+### Result
+
+The ratio of measured to true length was 1.000 at 0° and 45°, and at most
+1.082 at 22.5°.
+
+![Ratio of measured to true length for straight lines measured as pixel chains.](../figures/auto-order/en/chain_length_bias.png)
+
+### Reading the result
+
+Measured along pixel chains, lengths come out up to about 8% too long
+depending on direction. At 0° (horizontal or vertical) and 45° (diagonal)
+each step (1 or $\sqrt2$) matches the line direction, so the length is exact.
+At angles in between, the chain zigzags between straight and diagonal steps
+and is longer than the straight line.
+
+This bias depends only on direction, not on vein width or order.
+
+### Cautions
+
+- Veins curve as they run, so the actual bias is an average over angles.
+  Comparisons between species or orders use the same measurement, so the
+  bias largely cancels; take care when comparing absolute values with
+  published values measured another way.
+- The skeleton contains short spurs from bumps in the outline, which add a
+  little to the length. An earlier estimate found spurs of 10 px or less to
+  be about 10% of the total length. Now dead-end branches shorter than the
+  local diameter are removed before measuring (section 4.8).
+
+## 4. Automatic assignment of 1° and 2° veins
+
+### The overall idea
+
+Vein orders follow the Manual of Leaf Architecture (Ellis et al., 2009). The
+key points are:
+
+- Order is decided by both **width** (gauge) and **course**.
+- A vein's order is judged where it is **thickest (near its origin)**.
+- A vein that branches off at **nearly the same width** as its parent has the
+  parent's order.
+- 3° veins **connect** 1° and 2° veins and form a mesh.
+
+The user only gives two points: the leaf base and the tip of the 1° vein.
+
+### 4.1 1° vein: the shortest path through thick veins
+
+#### Method
+
+Each edge of the skeleton graph gets the cost
+
+$$
+w(u,v) = \frac{\ell(u,v)}{\max\!\Bigl(1,\ \tfrac{d(u)+d(v)}{2}\Bigr)^{2}}
+$$
+
+The path with the smallest total cost from base to apex is found with
+**Dijkstra's algorithm** (the standard method for shortest paths in weighted
+graphs) and taken as the 1° vein.
+
+Since the cost is length divided by the squared diameter, thick veins are
+"cheap" and thin veins "expensive". For example, one pixel along an 80 px
+midrib costs $1/6400$, one 256th of the $1/25$ cost along a 5 px vein. The
+path therefore stays on the midrib even if a detour is needed. The exponent 2
+was chosen empirically; larger values favor thick veins more strongly.
+
+A click is snapped to the nearest skeleton pixel within a radius of 0.6 mm
+whose width is at least half the largest diameter there. Snapping to "the
+thickest pixel" made the apex click jump to an upstream junction, which looks
+thick because of the junction bulge.
+
+### 4.2 Coordinates around the 1° vein
+
+Before searching for 2° veins, each skeleton vertex is described by three
+quantities relative to the 1° vein.
+
+- **Distance from the edge** $o(v)$: the distance to the 1° centerline minus
+  the 1° radius there, that is, how many pixels the vertex is from the outer
+  edge of the 1° vein. The 1° radius is half the diameter smoothed along the
+  path with a median filter (101-point window), to avoid junction bulges.
+- **Position**: the index along the path, from the base, of the nearest 1°
+  point.
+- **Side**: the sign of the cross product of the 1° direction $\mathbf t$ and
+  the direction $\mathbf r$ from the 1° vein to the vertex,
+  $\operatorname{sign}(t_r r_c - t_c r_r)$. Using this sign instead of up and
+  down in the image makes the side independent of leaf orientation.
+
+### 4.3 2° candidates: width at the origin
+
+#### Method
+
+Place a **ring** just outside the edge of the 1° vein:
+
+$$
+R = \{\, v \mid 0.05\ \text{mm} < o(v)\, s \le 0.37\ \text{mm} \,\}
+$$
+
+Splitting the skeleton inside the ring into connected components makes each
+component "one branch leaving the 1° vein". The **origin width** $g$ of a
+branch is the median diameter of its component. The ring is set slightly
+away from the edge to avoid junction bulges. This corresponds to Ellis's
+"judge the order where the vein is thickest, near its origin".
+
+Branch $i$ is a 2° candidate if
+
+$$
+g_i \;\ge\; \max\!\Bigl(g_{\min},\; 0.7 \max_{j \in N(i)} g_j\Bigr)
+$$
+
+where $N(i)$ is the set of branches on the same side within ±1.75 mm along
+the 1° vein, and $g_{\min}$ is 0.048 mm (6 px at 3200 dpi). In other words, a
+branch is a candidate if it is **at least 70% as thick as the thickest nearby
+branch**. Branches leaving either end of the 1° vein (within twice its
+diameter) are excluded as petiole or apex.
+
+The results below show why a fixed boundary is not used.
+
+#### Code
+
+```{python}
+from leaf_vein_order.auto_order import AutoOrderParams, _PrimaryGeometry, _secondary_origins
+
+px = lambda mm: mm / MM_PER_PX  # noqa: E731
+params = AutoOrderParams()
+primary = graph.cheapest_path(graph.snap(BASE, px(0.6)), graph.snap(APEX, px(0.6)))
+geometry = _PrimaryGeometry(graph, primary, skeleton.shape)
+print(f"1° vein: {graph.length(primary):.0f} px = {graph.length(primary) * MM_PER_PX:.1f} mm")
+pd = geometry.primary_diameter
+print(f"1° diameter: base {pd[:200].mean():.0f} px, middle {pd[len(pd)//2]:.0f} px, "
+      f"apex {pd[-200:].mean():.0f} px")
+
+# Every branch crossing the ring (before choosing candidates)
+in_ring = (geometry.node_offset > px(params.ring_inner_mm)) & (
+    geometry.node_offset <= px(params.ring_outer_mm))
+ring_img = np.zeros(skeleton.shape, bool)
+ring_img[graph.rows[in_ring], graph.cols[in_ring]] = True
+comp, n = ndimage.label(ring_img, structure=np.ones((3, 3)))
+node_comp = comp[graph.rows, graph.cols]
+crossings = []
+for k in range(1, n + 1):
+    nodes = np.flatnonzero(node_comp == k)
+    if nodes.size >= 0.6 * (px(params.ring_outer_mm) - px(params.ring_inner_mm)):
+        crossings.append((np.median(graph.diameter[nodes]),
+                          np.median(geometry.node_position[nodes]) / len(primary)))
+crossings = np.array(crossings)
+chosen = _secondary_origins(graph, geometry, params, px)
+from skimage.filters import threshold_otsu
+otsu_split = np.exp(threshold_otsu(np.log(crossings[:, 0])))
+print(f"Branches crossing the ring: {len(crossings)}, 2° candidates: {len(chosen)}")
+print(f"Otsu split of widths: {otsu_split:.1f} px, 10 px or more: {(crossings[:, 0] >= 10).sum()}")
+
+fig, ax = plt.subplots(1, 2, figsize=(12, 3.8))
+bins = np.logspace(np.log10(1.8), np.log10(crossings[:, 0].max() * 1.1), 30)
+ax[0].hist(crossings[:, 0], bins=bins, color="0.5")
+ax[0].axvline(otsu_split, c="k", ls="--", label=f"Otsu split {otsu_split:.1f} px")
+ax[0].set_xscale("log"); ax[0].set_xlabel("origin width g [px]"); ax[0].set_ylabel("number of branches")
+ax[0].legend(frameon=False)
+chosen_pos = np.array([o.position / len(primary) for o in chosen])
+chosen_g = np.array([o.gauge for o in chosen])
+ax[1].scatter(crossings[:, 1], crossings[:, 0], s=10, c="0.6", label="branches crossing the ring")
+ax[1].scatter(chosen_pos, chosen_g, s=22, c="#005aff", label="2° candidates")
+ax[1].plot(np.linspace(0, 1, len(pd)), pd, c="#ff4b00", label="1° diameter")
+ax[1].set_yscale("log"); ax[1].set_xlabel("position along the 1° vein (0 = base, 1 = apex)")
+ax[1].set_ylabel("diameter [px]"); ax[1].legend(frameon=False, fontsize=8)
+fig.tight_layout(); fig.savefig(FIG / "secondary_gauge.png", dpi=100)
+```
+
+#### Result
+
+- The 1° path was 7,435 px (59.0 mm). Its diameter was 124 px at the base,
+  73 px in the middle, and 24 px at the apex, thinning toward the apex.
+- 252 branches crossed the ring outside the edge of the 1° vein.
+- Otsu on the origin widths put the split at 6.7 px.
+- 24 branches were 10 px or wider, close to the number of 2° veins counted by
+  eye (about 25 on both sides).
+- With "at least 70% of the thickest nearby branch", 51 branches became 2°
+  candidates.
+
+![Left: origin widths of branches crossing the ring. Right: position along the 1° vein and width. Japanese labels, left: Otsu の境目 = Otsu split, 付け根の太さ = origin width, 枝の数 = number of branches; right: 輪を横切る枝 = branches crossing the ring, 2次脈の候補 = 2° candidates, 1次脈の直径 = 1° diameter, 1次脈に沿った位置（0 = 基部, 1 = 先端）= position along the 1° vein (0 = base, 1 = apex), 直径 = diameter.](../figures/auto-order/secondary_gauge.png)
+
+#### Reading the result
+
+As the left panel shows, the distribution of origin widths is not "two
+peaks" but a large peak at 4–6 px with a long tail above 10 px. The 4–6 px
+peak is 3° veins leaving the 1° vein directly, and even thinner veins. The
+tail above 10 px is the 2° veins.
+
+Otsu assumes two peaks, so on this distribution it cuts at 6.7 px, a wrong
+place inside the 3° peak.
+
+In the right panel, the widths of the 2° candidates (blue) fall toward the
+apex, like the 1° vein. 2° veins near the base are 20–40 px, but near the
+apex only 7–12 px. A single fixed boundary would therefore confuse 3° veins
+near the base with 2° veins near the apex.
+
+Choosing by "ratio to the thickest nearby branch" cancels these local
+differences in width. In exchange there are more candidates (51), including
+3° veins, which the course condition in section 4.5 removes.
+
+### 4.4 Course of 2° veins: follow to the margin, cut where width drops sharply
+
+#### Method
+
+For each candidate, the shortest path with the same cost as in section 4.1 is
+found from the outer end of the ring to the **margin band** on the same side
+(within 0.2 mm of the leaf outline). The inside of the 1° vein
+($o(v) \le 2$ px) cannot be passed. The leaf outline is the "leaf" region
+from the two-step Otsu in section 1, **with its holes filled**. If bright
+spots in the blade remained as holes in the outline, the area around them
+would also count as margin band, and tracing would stop in the middle of the
+leaf (section 4.7).
+
+The path does not necessarily stay on the vein all the way to the margin. In
+leaves where the 2° veins loop before the margin, it can head to the margin
+through thin veins. The path is therefore cut where **the width drops
+sharply**, by looking at the sequence of diameters $d_1, d_2, \dots$ along
+it. With window length $w = \max(5,\ 2g)$, the path is cut at the first $i$
+where
+
+$$
+\operatorname{median}(d_{i}, \dots, d_{i+w-1}) \;<\; 0.55 \times \operatorname{median}(d_{i-w}, \dots, d_{i-1})
+$$
+
+2° veins thin **gradually** toward the teeth, so the ratio of neighboring
+windows does not trigger this condition. Only a detour into a thin vein makes
+the width drop **suddenly** to about half. This corresponds to Ellis's "a
+vein that continues at nearly the same width has the same order".
+
+Paths that reach the margin band without being cut are extended inside the
+band, by at most 0.4 mm, to the outermost point. The extension is limited
+because the band is connected all around the leaf by the marginal vein, and
+without a limit the path ran along the margin to the next tooth.
+
+### 4.5 Excluding 3° veins: candidates that merge into a thicker 2° vein
+
+#### Method
+
+3° veins that leave the 1° vein directly (Ellis's epimedial tertiaries) are
+sometimes not fully separated from 2° veins by origin width alone. Their
+course differs, though: after a short distance they **merge** into the
+neighboring 2° vein. Candidates are narrowed down as follows.
+
+1. Sort the candidates by origin width $g$, largest first.
+2. For each in turn, compute the fraction $f$ of path points within 3 px of a
+   2° vein already accepted.
+3. If $f > 0.5$, drop it as a 3° vein merging into a thicker 2° vein (or as
+   the same 2° vein crossing the ring twice). Otherwise accept it as a 2°
+   vein.
+
+Because thicker candidates come first, the 2° vein being merged into is
+accepted first, and the thinner merging vein is dropped later.
+
+### 4.6 Spreading the labels over the whole mask
+
+#### Method
+
+So far, orders are only decided on the skeleton (centerline). They are then
+spread to the mask pixels.
+
+1. Set every skeleton pixel to 4 (Uncertain), and give each mask pixel the
+   label of its **nearest skeleton pixel** (using the nearest-neighbor
+   indices of the EDT).
+2. Paint mask pixels within $d(v)/2 + 1$ px of each point $v$ on the 1° and
+   2° paths as the **body** of that order. 2° veins are painted first and the
+   1° vein last, so the 1° vein wins where they overlap.
+
+Step 2 is needed because a thick 1° vein contains many small skeleton
+branches from bumps in its outline. With step 1 alone, many 1° pixels were
+assigned to those small branches (label 4), and the 1° vein became a thin
+zigzag line.
+
+In napari, this result was written **only to pixels currently labeled 4
+(Uncertain)**. Pixels painted by hand were not overwritten.
+
+### 4.7 Results
+
+#### Code
+
+```{python}
+start = time.perf_counter()
+# 3° estimation is covered in section 4.9, so stop at 1° and 2° here
+result = auto_assign_orders(
+    vein, BASE, APEX, leaf_mask=leaf, mm_per_pixel=MM_PER_PX,
+    params=AutoOrderParams(assign_tertiary=False),
+)
+elapsed = time.perf_counter() - start
+summary = result.summary()
+print(f"{elapsed:.0f} s, 2° veins {summary['n_secondary']}, "
+      f"candidates dropped as merging {summary['n_rejected_merging_into_thicker']}")
+
+rows = measure_order_labels(result.labels, pixel_size_mm=MM_PER_PX)
+for row in rows:
+    if row["label_name"] in ("primary", "secondary", "uncertain", "primary_secondary"):
+        print(f"{row['label_name']:18s} {row['length_mm']:8.1f} mm")
+
+s4 = 4
+base = crop[::s4, ::s4] / 255.0  # to_grayscale returns the original 0-255 values
+rgb = np.stack([base] * 3, -1) * 0.85 + 0.15
+for value, color, alpha in ((4, (0.6, 0, 0.6), 0.35), (2, (0, 0.35, 1), 0.9), (1, (1, 0.29, 0), 0.9)):
+    m = result.labels[::s4, ::s4] == value
+    rgb[m] = (1 - alpha) * rgb[m] + alpha * np.array(color)
+plt.imsave(FIG / "auto_order_result.png", np.clip(rgb, 0, 1))
+```
+
+#### Result
+
+- It took about 60 seconds (laptop, about 490,000 skeleton vertices).
+- 31 veins were accepted as 2°, and 20 candidates were dropped as merging
+  into a thicker 2° vein.
+- Lengths measured from the label regions (the method in section 3):
+
+| Label | Length |
+|---|---|
+| 1° | 57.9 mm |
+| 2° | 364.5 mm |
+| 1° + 2° | 422.4 mm |
+| Uncertain (to paint by hand) | 3,610.5 mm |
+
+![Result of the automatic assignment. Red = 1°, blue = 2°, purple = Uncertain (to paint by hand).](../figures/auto-order/auto_order_result.png)
+
+#### Reading the result
+
+In the figure, nearly all 2° veins (blue) on both sides are painted from the
+midrib to the teeth, including small 2° veins near the apex. 3° veins that
+leave the 1° vein directly and merge into the next 2° vein remain purple
+(Uncertain).
+
+Three things are visibly wrong:
+
+1. **Near the leaf base** (right end): the thick 2° vein closest to the base
+   on the upper side is missed, and there is a short error on the lower side
+   too.
+2. **Dark spots**: at a dark spot in the middle of the upper side, a blob is
+   attached to a 2° vein. The spot is darker than the veins and is in the
+   mask.
+3. **Holes in the leaf outline**: the first run used the leaf region from
+   section 1 as the outline as is, which produced too many 2° veins (35)
+   while missing several thick 2° veins near the base. Bright spots in the
+   blade became "holes" in the outline, the area around them counted as
+   margin band, and tracing stopped partway. After filling the holes of the
+   outline first, the result in this figure (31 veins) was obtained.
+
+The 1° length measured from the label region (57.9 mm) nearly matched the
+length of the traced path (59.0 mm), because spurs are removed from the
+skeleton of the label region before measuring. Section 4.8 explains why.
+
+### 4.8 Length from the painted region versus the traced path
+
+#### Purpose
+
+Measuring the skeleton of the label region **as is** gave a 1° length longer
+than the automatically traced **path** (77.2 mm before spur removal was
+added). This directly affects VLA1, so the cause is examined and the fix
+explained.
+
+#### Method
+
+The 1° label region is skeletonized and split into branches with skan. Among
+skan's branch types, short "junction to end point" branches (type 1) are
+spurs from bumps in the region's outline. Their total length is compared
+with the path length.
+
+#### Code
+
+```{python}
+from skan import Skeleton as SkanSkeleton
+from skan.csr import summarize as skan_summarize
+
+primary_region = result.labels == 1
+table = skan_summarize(SkanSkeleton(skeletonize(primary_region)), separator="-")
+total = table["branch-distance"].sum()
+path_px = graph.length(primary)
+spur = table[(table["branch-type"] == 1) & (table["branch-distance"] < 150)]
+print(f"Path length                {path_px * MM_PER_PX:6.1f} mm")
+print(f"Skeleton of the region     {total * MM_PER_PX:6.1f} mm ({len(table)} branches)")
+print(f"  of which spurs < 150 px  {spur['branch-distance'].sum() * MM_PER_PX:6.1f} mm ({len(spur)})")
+print(f"Without spurs              {(total - spur['branch-distance'].sum()) * MM_PER_PX:6.1f} mm")
+```
+
+#### Result
+
+| Measurement | Length |
+|---|---|
+| Traced path | 59.0 mm |
+| Skeleton of the label region (151 branches) | 77.2 mm |
+| of which spurs under 150 px (77) | 17.6 mm |
+| Skeleton without spurs | 59.6 mm |
+
+#### Reading the result
+
+The skeleton of the label region contained 77 spurs totaling 17.6 mm.
+Removing them gives 59.6 mm, nearly the traced path length (59.0 mm). In
+other words, almost the entire difference is spurs.
+
+There are many spurs because the 1° region is thick (24–124 px in diameter)
+and its outline is rough where 2° and 3° veins were attached. Skeletonization
+puts a short branch on each of those bumps.
+
+**This is not a problem of the automatic assignment alone.** Labels painted
+by hand are measured the same way, so before the fix, thicker veins came out
+longer than they are.
+
+#### Fix
+
+Before measuring, **spurs** are removed from the skeleton (`prune_spurs` in
+`skeleton.py`).
+
+- Only "end point to junction" branches are considered.
+- If such a branch is shorter than the vein diameter at the junction
+  ($2\,\mathrm{EDT}$), it is a spur and is removed.
+- A spur runs from the centerline to the outline, so its length is about the
+  radius. Real branches continue beyond the width of the parent vein, so they
+  remain under this condition.
+- Removing spurs can expose new ones, so this is repeated twice (a third
+  pass removed nothing).
+
+This is done for each order's region in the length measurement of
+`order.py`, and works the same for labels painted by hand.
+
+For *Q. serrata*, the lengths by order changed as follows.
+
+| Order | Before | After | Change |
+|---|---|---|---|
+| 1° | 77.2 mm | 57.9 mm | −25% |
+| 2° | 386.2 mm | 364.5 mm | −6% |
+| 3° | 1,328.9 mm | 1,212.1 mm | −9% |
+| major (1° to 3°) | 1,792.3 mm | 1,634.5 mm | −9% |
+
+The 1° vein became 1.1 mm shorter than the traced path (59.0 mm). At a free
+end of a vein, the short stretch beyond the last junction is also an "end
+point to junction" branch, so it can be shortened by up to one diameter at
+each such place. The 1° vein is wide near the base (about 124 px ≈ 1 mm),
+which likely explains the difference.
+
+Spurs are shorter on thinner veins, but there are many of them, so even 3°
+and finer veins changed by nearly 10%.
+
+Spur removal makes export measurement tens of seconds longer (for one leaf at
+3200 dpi, from about 10 s to about 45 s, of which about 8 s is numba
+compilation on the first run).
+
+### 4.9 Splitting the remaining veins into 3° and finer veins by width
+
+#### Purpose
+
+After the 1° and 2° veins are decided, most of the remaining veins have to be
+painted by hand. To save effort, the remaining veins that look like 3° veins
+are set to 3 beforehand.
+
+**Not all** remaining veins become 3, though. The 3200 dpi mask also contains
+veins finer than 3° (the fine mesh of 4° and higher). In the result of
+section 4.7, the remaining veins total 3,610 mm against 422 mm for 1° + 2°,
+and most of the remainder is fine veins. Labeling everything 3 would put the
+fine veins into VLA3 and VLA_major.
+
+#### Method
+
+In Ellis's definition, 3° veins are "the thickest veins forming the mesh" and
+are thinner than 2° veins. So upper and lower width boundaries are used.
+
+For each stretch $b$ of the skeleton between junctions and end points, find
+its width $g_b$ and length $\ell_b$. $g_b$ is the median diameter of the
+stretch, excluding points within "end radius + 2 px" of either end (to avoid
+junction bulges). Stretches that overlap the 1° or 2° veins by half or more
+are not considered.
+
+Stretch $b$ is a 3° vein if
+
+$$
+c \;\le\; g_b \;<\; \operatorname{median}\{\, d(v) \mid v \in \text{2° veins} \,\}
+$$
+
+- **Upper boundary**: the median diameter on the skeleton of the 2° veins.
+  Thicker stretches are not 3°. The petiole and blobs at dark spots are
+  excluded here.
+- **Lower boundary** $c$: Otsu on $\log g_b$ of the remaining stretches,
+  weighted by length $\ell_b$ (a 120-bin histogram). Weighting by length
+  splits by share of length, even if there are many short stretches. It can
+  also be fixed with `auto_order.tertiary_min_gauge_mm` in the settings file.
+- **Ends of the 1° vein**: stretches whose nearest 1° point is the base or
+  apex itself (around the petiole or the tip) are not judged and stay
+  Uncertain.
+
+Stretches judged as 3 are spread from the skeleton to the mask pixels by
+step 1 of section 4.6. The bodies of the 2° and 1° veins are painted on top
+afterward, so the 1° and 2° assignments do not change.
+
+#### Code
+
+Assign with the default settings (3° estimation on), and check how the 3°
+length changes with the lower boundary.
+
+```{python}
+result3 = auto_assign_orders(vein, BASE, APEX, leaf_mask=leaf, mm_per_pixel=MM_PER_PX)
+low, high = result3.tertiary_gauge_range_px
+print(f"Width taken as 3°: {low:.1f}-{high:.1f} px "
+      f"({low * MM_PER_PX * 1000:.0f}-{high * MM_PER_PX * 1000:.0f} µm)")
+for row in measure_order_labels(result3.labels, pixel_size_mm=MM_PER_PX):
+    if row["label_name"] in ("primary", "secondary", "tertiary", "uncertain", "major"):
+        print(f"{row['label_name']:10s} {row['length_mm']:8.1f} mm")
+
+# 3° length for other lower boundaries (counted directly from stretch widths and lengths)
+taken = np.isin(result.labels[graph.rows, graph.cols], (1, 2))
+seg_g, seg_l = [], []
+for seg in graph.segments:
+    if taken[seg].mean() > 0.5:
+        continue
+    rr, cc, d = graph.rows[seg], graph.cols[seg], graph.diameter[seg]
+    middle = (np.hypot(rr - rr[0], cc - cc[0]) > d[0] / 2 + 2) & (
+        np.hypot(rr - rr[-1], cc - cc[-1]) > d[-1] / 2 + 2)
+    seg_g.append(np.median(d[middle] if middle.sum() >= 3 else d))
+    seg_l.append(graph.length(seg))
+seg_g, seg_l = np.array(seg_g), np.array(seg_l)
+for cut in (5.0, 5.5, low, 7.0, 8.0):
+    in_range = (seg_g >= cut) & (seg_g < high)
+    print(f"lower boundary {cut:4.1f} px -> 3° {seg_l[in_range].sum() * MM_PER_PX:6.0f} mm")
+
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+edges = np.logspace(np.log10(1.8), np.log10(seg_g.max() * 1.1), 80)
+ax.hist(seg_g, bins=edges, weights=seg_l * MM_PER_PX, color="0.5")
+ax.axvline(low, c="#03af7a", ls="--", label=f"lower boundary {low:.1f} px")
+ax.axvline(high, c="#005aff", ls="--", label=f"upper boundary (2° median) {high:.1f} px")
+ax.set_xscale("log"); ax.set_xlabel("stretch width g [px]"); ax.set_ylabel("length [mm]")
+ax.legend(frameon=False, fontsize=8)
+fig.tight_layout(); fig.savefig(FIG / "tertiary_gauge.png", dpi=100)
+
+colors = ((4, (0.6, 0, 0.6), 0.45), (3, (0.01, 0.69, 0.48), 0.9),
+          (2, (0, 0.35, 1), 0.9), (1, (1, 0.29, 0), 0.9))
+for region, step, name in (((slice(None), slice(None)), 4, "tertiary_result.png"),
+                           ((slice(1300, 2600), slice(2600, 5600)), 2, "tertiary_zoom.png")):
+    b = crop[region][::step, ::step] / 255.0
+    rgb = np.stack([b] * 3, -1) * 0.85 + 0.15
+    sub = result3.labels[region][::step, ::step]
+    for value, color, alpha in colors:
+        m = sub == value
+        rgb[m] = (1 - alpha) * rgb[m] + alpha * np.array(color)
+    plt.imsave(FIG / name, np.clip(rgb, 0, 1))
+```
+
+#### Result
+
+- The width range taken as 3° was 6.4–22.4 px (51–177 µm). The upper
+  boundary of 22.4 px is the median diameter on the skeleton of the 2° veins.
+- Lengths measured from the label regions (the method in section 3):
+
+| Label | Length |
+|---|---|
+| 1° | 57.9 mm |
+| 2° | 364.5 mm |
+| 3° | 1,212.1 mm |
+| major (1° to 3°) | 1,634.5 mm |
+| Uncertain | 2,391.3 mm |
+
+- 3° length for other lower boundaries (counted directly from stretch widths
+  and lengths):
+
+| Lower boundary | 3° length |
+|---|---|
+| 5.0 px (40 µm) | 2,073 mm |
+| 5.5 px (44 µm) | 2,021 mm |
+| 6.4 px (51 µm, automatic) | 1,275 mm |
+| 7.0 px (56 µm) | 1,252 mm |
+| 8.0 px (64 µm) | 992 mm |
+
+![Width distribution of the remaining stretches (weighted by length) and the range taken as 3°. Japanese labels: 下の境目 = lower boundary, 上の境目（2次脈の中央値）= upper boundary (2° median), 区間の太さ = stretch width, 長さ = length.](../figures/auto-order/tertiary_gauge.png)
+
+![Result including 3° estimation. Red = 1°, blue = 2°, green = 3°, purple = Uncertain.](../figures/auto-order/tertiary_result.png)
+
+![Close-up near the middle.](../figures/auto-order/tertiary_zoom.png)
+
+#### Reading the result
+
+In the close-up, much of the green (3°) is ladder-like veins joining
+neighboring 2° veins. The 3° veins of *Q. serrata* cross between 2° veins
+like this (percurrent), so the split looks reasonable. The finer mesh
+remained purple (Uncertain). The petiole and dark spots were also excluded by
+the upper boundary and stayed purple. Veins along the leaf margin also became
+green; Ellis calls a marginal vein of 3° width a fimbrial vein.
+
+The width distribution (figure above) has no valley, and length gathers at
+discrete values (because of the EDT steps seen in section 2). Just below the
+automatic boundary of 6.4 px lies a cluster of stretches at 5.7, 6.0, and
+6.3 px, about 750 mm in total. Whether the boundary falls above or below this
+cluster changes the 3° length from about 2,000 mm to about 1,300 mm, which is
+why the table shows a large jump between 5.5 px and 6.4 px.
+
+The direct count at the automatic boundary (1,275 mm) differs slightly from
+the value measured on the label regions (1,212.1 mm) because the direct
+count adds up stretch lengths including spurs, while the label-region value
+excludes spurs.
+
+#### Cautions
+
+- **The lower boundary is unstable.** The width distribution has no valley,
+  so small changes in how the histogram is binned move the boundary. In a
+  prototype, the same leaf gave 5.4 px and a 3° length of 2,083 mm.
+- Fixing `auto_order.tertiary_min_gauge_mm` per species, after checking
+  several leaves, is safer for comparing leaves. The range used is kept in
+  the export metadata (`order_labels.auto_order.tertiary_gauge_range_px`).
+- 3° veins are judged by the width of each stretch only, not by course
+  (whether they connect 2° veins). Thicker fine veins can become 3, and
+  thinner 3° veins can stay Uncertain. It is a "first draft" meant to be
+  corrected by hand.
+
+### Cautions for the automatic assignment as a whole
+
+- **Only one *Q. serrata* leaf, whose 2° veins enter the teeth, was
+  checked.** Leaves whose 2° veins loop before the margin (brochidodromous)
+  and palmate leaves with several 1° veins from the base have not been
+  checked. Palmate leaves would need Ellis's rule that "a vein at least 75% as
+  thick as the thickest 1° vein is also 1°".
+- **Most constants are empirical values chosen while looking at this one
+  leaf.**
+  - The exponent for favoring width: 2
+  - The ring position (0.05–0.37 mm)
+  - The origin width ratio 0.7 and window ±1.75 mm
+  - The width drop ratio 0.55
+  - The overlap fraction 0.5
+
+  They may need revisiting for other species or resolutions. All can be
+  changed through `AutoOrderParams`, and the values used are kept in the
+  export metadata.
+- **Evaluation so far is only visual.** The next step is to compare with
+  leaves painted by hand and check the errors of $L_1$, $L_2$ (and VLA)
+  numerically. Errors in the lengths used in papers fit the purpose better
+  than pixel agreement.
+
+## Parameters
+
+| Name | Default | Pixels at 3200 dpi | Role |
+|---|---|---|---|
+| `snap_radius_mm` | 0.6 mm | 76 px | Radius for snapping clicks to the skeleton |
+| `ring_inner_mm` / `ring_outer_mm` | 0.05 / 0.37 mm | 6 / 47 px | Ring for measuring origin width (from the 1° edge) |
+| `secondary_window_mm` | 1.75 mm | 220 px | Range searched for "the thickest nearby branch" |
+| `secondary_relative_gauge` | 0.7 | — | Ratio to the thickest nearby branch |
+| `secondary_min_gauge_mm` | 0.048 mm | 6 px | Minimum origin width of a 2° vein |
+| `margin_band_mm` | 0.2 mm | 25 px | Width of the margin band |
+| `continue_gauge_ratio` | 0.55 | — | Ratio treated as a sudden drop in width |
+| `max_shared_with_thicker` | 0.5 | — | Maximum overlap with a thicker 2° vein |
+| `assign_tertiary` | true | — | Whether to split the remaining veins into 3° and Uncertain by width |
+| `tertiary_min_gauge_mm` | null (automatic) | — | Lower 3° boundary; if null, chosen by length-weighted Otsu |
+
+All distances are kept in mm and converted to pixels with the calibration,
+so judgments use the same physical size at any resolution.
+
+The leaf outline is the leaf region from the first pass of the two-step Otsu
+with its holes filled (item 3 in section 4.7). If no outline is given, the
+vein network closed and with its holes filled is used instead.
+
+## References
+
+- Ellis, B., Daly, D. C., Hickey, L. J., et al. (2009). *Manual of Leaf Architecture*. Cornell University Press. Section "Determining Vein Order and Type".
+- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
+- Sack, L., & Scoffoni, C. (2013). Leaf venation: structure, function, development, evolution, ecology and applications in the past, present and future. *New Phytologist*, 198, 983–1000.
+- Liu, X., Santo, H., Toda, Y., & Okura, F. (2026). PlantPose: Universal plant skeleton estimation via tree-constrained graph generation. *International Journal of Computer Vision*, 134, 314. (Not used here, because it outputs only tree structures and no vein orders.)

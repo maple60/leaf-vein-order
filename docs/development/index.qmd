@@ -1,6 +1,5 @@
 ---
 title: "Development"
-lang: en
 ---
 
 ## Setup
@@ -39,8 +38,8 @@ separate from GUI tests.
 
 ## Reading and maintaining the code
 
-For a Japanese guide to each feature, its inputs/outputs, and the functions to
-read, start with [機能別の読み取りガイド](workflow_overview.qmd#feature-guide).
+For a guide to each feature, its inputs and outputs, and the functions to
+read, start with the [feature guide](code-walkthrough.qmd#feature-guide).
 
 Start with `widgets/crop_widget.py` and its `_connect_signals()` method to trace
 a button press. The widget constructs the workflows and connects actions;
@@ -85,3 +84,25 @@ uv run --with pyinstaller pyinstaller build.spec --clean
 The app is written to `dist/LeafVeinOrder/`. It starts in the folder holding the
 executable when that folder is writable, otherwise in
 `Documents/LeafVeinOrder/`; exports go to `output/` there.
+
+## Documentation
+
+The documentation site is a Quarto website in `docs/`. English pages live in
+`docs/` and Japanese pages in `docs/ja/` with the same file names; the
+**English** / **日本語** links in the navigation bar switch to the same page in
+the other language. Figures shared by both languages are in `docs/figures/`,
+and figures with text have `en/` and `ja/` versions. Preview the site with:
+
+```powershell
+quarto preview docs
+```
+
+Code cells are not executed when rendering (`execute: eval: false`), except
+Mermaid diagrams, which set `%%| eval: true`. The figures of the vein-tracing
+method page are drawn from a synthetic mask by:
+
+```powershell
+uv run python docs/scripts/endpoint_trace_figures.py
+```
+
+When a page changes, update its counterpart in the other language too.

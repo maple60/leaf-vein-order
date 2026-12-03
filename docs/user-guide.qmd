@@ -1,12 +1,11 @@
 ---
-title: "User guide (English)"
-lang: en
+title: "User guide"
 ---
 
 This page describes each step of the Leaf Vein Order widget in detail.
 For installation, see the [README](https://github.com/maple60/leaf-vein-order#installation).
-A Japanese walkthrough of the same workflow and the functions behind it is in
-[操作の流れ](workflow_overview.qmd).
+For how each step maps onto the code, see the
+[code walkthrough](development/code-walkthrough.qmd).
 
 ## Opening the widget
 
@@ -46,7 +45,9 @@ The mascot's speech follows the same next-action decisions: smoothing, leaf-mask
 review, hole filling, vein cleanup, endpoint entry (0/1/2 points), preview,
 confirmation, manual painting, and export each have a short message. Failed or
 cancelled operations do not advance the guide. Hiding the guide keeps it hidden
-while its message continues to follow the current analysis.
+while its message continues to follow the current analysis. The guide speaks
+English by default; choose **日本語** in **Guide language** under `Settings` to
+switch to Japanese (see [Settings](#settings)).
 
 ## Image, scale, and ROI
 
@@ -289,6 +290,11 @@ and invalid values, fall back to the recommended values with a warning.
 `Reload` applies edits; `Reset to Defaults` rewrites the recommended file and
 keeps the previous one as `*.bak`. The recommended scanner resolution is
 1200 dpi, enough to resolve 2nd-order vein width.
+
+**Guide language** at the top of the `Settings` section switches the guide
+messages between English and 日本語. The choice takes effect immediately and is
+saved as `display.language` (`en` or `ja`) in the settings file in use, keeping
+its comments; the default is English.
 
 Workflow sections open one at a time, and finishing a stage (Apply Scale, Add
 ROI) opens the next one, so the dock rarely needs scrolling. After `Create

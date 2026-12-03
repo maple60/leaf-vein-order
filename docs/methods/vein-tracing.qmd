@@ -1,0 +1,453 @@
+---
+title: "Algorithms for the vein mask and semi-automatic order tracing"
+---
+
+## Purpose
+
+This note explains, with equations and figures, the calculations behind the
+current napari plugin. For the steps in the app, see the
+[user guide](../user-guide.qmd); for the earlier
+"assign the whole leaf at once" method, see the
+[supplement](auto-order-archive.qmd).
+
+It covers five parts:
+
+1. The two-step Otsu leaf and vein masks (`threshold.py`, `widgets/mask.py`)
+2. Skeleton, diameter, and the skeleton graph (`_VeinGraph` in `auto_order.py`)
+3. Tracing one vein from a start and an end click (`endpoint_trace.py`)
+4. Smoothing the painted width (`_smooth_path_radius` in `endpoint_trace.py`)
+5. Length and VLA by order (`order.py`, `primary_path_skeleton` in `auto_order.py`)
+
+::: {.callout-note}
+## About the figures
+
+The figures in sections 3–5 apply the plugin's own functions to a
+**synthetic vein mask** included in the repository, because the real scans
+are not. They can be reproduced with:
+
+```bash
+uv run python docs/scripts/endpoint_trace_figures.py
+```
+
+The synthetic mask is made by `docs/scripts/synthetic_venation.py`. Parts of
+sections 1 and 5 also show figures from real data (a 3200 dpi *Quercus
+serrata* leaf) taken from the supplement.
+:::
+
+The overall flow:
+
+```{mermaid}
+%%| eval: true
+flowchart TB
+  subgraph S1 ["Section 1: leaf and vein masks"]
+    direction LR
+    A["ROI image"] --> B["Gaussian smoothing"] --> C["First Otsu<br>leaf candidate"] --> D["Correct by hand and confirm<br>leaf area"] --> E["Second Otsu<br>vein mask"]
+  end
+  subgraph S2 ["Sections 2–4: trace one vein at a time"]
+    direction LR
+    F["Skeleton and diameter<br>graph"] --> G["Snap two clicks<br>to the skeleton"] --> H["Shortest path<br>favoring thick veins"] --> I["Smooth the<br>painted width"] --> J["Preview → confirm<br>order labels"]
+  end
+  subgraph S3 ["Section 5: measurement"]
+    K["Length and VLA by order"]
+  end
+  S1 --> S2 --> S3
+  style S1 fill:#f4f6f8,stroke:#adb5bd,color:#212529
+  style S2 fill:#f4f6f8,stroke:#adb5bd,color:#212529
+  style S3 fill:#f4f6f8,stroke:#adb5bd,color:#212529
+```
+
+## Notation
+
+| Symbol | Meaning |
+|---|---|
+| $I(p)$ | Brightness of pixel $p$ (grayscale, Gaussian-smoothed) |
+| $L$ | The confirmed leaf mask |
+| $M$ | Vein mask (the set of pixels where vein = 1) |
+| $S$ | Skeleton of $M$ (the set of centerline pixels) |
+| $d(v)$ | Vein diameter (px) at skeleton point $v$; $r(v) = d(v)/2$ is the radius |
+| $G=(V,E)$ | Graph with skeleton pixels as vertices and neighboring pixels joined by edges |
+| $\ell(u,v)$ | Edge length (1 for horizontal or vertical neighbors, $\sqrt2$ for diagonal ones) |
+| $s$ | Calibration (mm/px); at 1200 dpi, $s = 25.4/1200 \approx 0.0212$ |
+
+## 1. Two-step Otsu leaf and vein masks
+
+### Purpose
+
+Find the leaf region $L$ (the denominator of leaf area) and the vein pixels
+$M$ inside it.
+
+### Method
+
+**Otsu's method** picks the threshold $t$ that splits the brightness
+histogram into two groups so that the **between-class variance** below is
+largest (Otsu 1979).
+
+$$
+t^{*} = \arg\max_t \; \omega_0(t)\,\omega_1(t)\,\bigl(\mu_0(t) - \mu_1(t)\bigr)^2
+$$
+
+$\omega_0, \omega_1$ are the fractions of pixels in the dark and bright
+groups, and $\mu_0, \mu_1$ their mean brightness. The implementation uses a
+256-bin histogram (`_otsu_values`).
+
+An ROI around the whole leaf holds **three** groups: dark veins, the
+mid-gray blade, and bright paper. Otsu only splits two groups, so it is used
+twice.
+
+1. **Smoothing**: `Apply Gaussian` applies a Gaussian with standard deviation
+   $\sigma$ (1.0 px by default).
+2. **First pass (leaf candidate)**: `Apply Otsu` runs Otsu on the whole ROI
+   image and takes the **dark side**, at or below the threshold $t_1$, as the
+   leaf candidate. For a polygon ROI, the area outside the polygon is painted
+   white first, and the candidate is limited to the inside of the polygon.
+   With `Keep largest leaf component` (on by default), only the largest
+   8-connected component is kept (holes are not filled).
+3. **Correct by hand and confirm**: fix the candidate by painting and
+   erasing, and fill gaps inside with `Fill holes` if needed. The region at
+   the moment `Confirm Leaf & Extract Veins` is pressed is $L$, and the leaf
+   area is $|L|\,s^2$.
+4. **Second pass (veins)**: run Otsu on the brightness of the pixels in $L$
+   only, giving the threshold $t_2$.
+5. **Which side is vein**: the **smaller side** within $L$ is vein. If the
+   dark side is smaller, `Invert` is set (dark pixels are vein). When the
+   dark side is vein, the mask is:
+
+$$
+M = \{\,p \in L \mid I(p) \le t_2\,\}
+$$
+
+After this, `Mask threshold` and `Invert` can be adjusted by hand, and
+`Clean Vein Mask` explicitly removes small specks, fills holes, and applies
+closing and opening (`postprocess_mask`). Painting corrections to the vein
+mask are limited to the inside of the confirmed $L$.
+
+### Example on real data
+
+![One-step and two-step Otsu (from the supplement, 3200 dpi *Q. serrata*). Left: brightness histogram (gray: whole ROI; green: leaf pixels only). Japanese labels: 葉の画素 = leaf pixels, 1段階 = one step, 明るさ = brightness, 画素数 = pixel count; center: one-step Otsu (dark side); right: two-step Otsu (veins).](../figures/auto-order/otsu_two_step.png)
+
+The histogram has three peaks (or tails): paper, blade, and veins. A single
+Otsu pass splits between paper and leaf, so the dark side is the whole blade
+(center). Choosing $t_2$ again from the leaf pixels alone leaves only the
+vein network (right). The numbers are in
+[section 1 of the supplement](auto-order-archive.qmd). This figure was made
+with an earlier implementation, which ran both passes automatically and
+detected the background from its contact with the ROI border. In the current
+version a person always checks and corrects the first result before the
+second pass.
+
+### Cautions
+
+- The assumption that "veins are the smaller side within the leaf" can fail
+  in leaves with dense venation or when the mask is too thick. The status
+  line warns when veins exceed 45% of $L$.
+- The first candidate also includes the petiole and dirt. It becomes the
+  denominator of leaf area, so always check it before confirming.
+
+## 2. Skeleton and diameter
+
+### Purpose
+
+Build a graph for measuring vein length and width and for finding paths.
+
+### Method
+
+- **Skeleton**: scikit-image's `skeletonize` reduces $M$ to a one-pixel-wide
+  centerline $S$, and isolated single pixels are removed.
+- **Diameter**: the Euclidean distance transform (EDT) gives, for each pixel
+  in the mask, the distance to the nearest background pixel. On the
+  centerline this is the radius, so $d(v) = 2\,\mathrm{EDT}_M(v)$.
+- **Graph**: skan's `Skeleton` turns the skeleton into a graph $G$ with
+  skeleton pixels as vertices and 8-connected neighbors as edges. Edge
+  lengths $\ell$ are 1 or $\sqrt2$.
+
+The skeleton and graph are built in a background thread at the first preview
+and **reused while the vein mask array stays the same**. When the mask is
+edited by hand, the change is detected by comparing arrays and they are
+rebuilt.
+
+![(a) Each skeleton point of the synthetic mask colored by diameter. The 1° vein (center) thins from the base (right) toward the apex. (b) Snapping a click onto the skeleton (section 3.1).](../figures/vein-tracing/en/skeleton_and_snap.png)
+
+### Cautions
+
+- The EDT only measures distances between pixel centers, so diameters take
+  discrete values (2.0, 2.8, 4.0, 4.5, …). The relative error grows for
+  thinner veins ([section 2 of the supplement](auto-order-archive.qmd)).
+- At junctions two veins overlap and the EDT grows (junction bulge). The
+  smoothing in section 4 suppresses this.
+
+## 3. Tracing one vein from two clicks
+
+1° and 2° veins are traced one at a time by clicking a **start and an end
+point**. This follows the live-wire approach in Fig. 3 of phenoVein
+(Bühler et al. 2015), where a vein is selected by its start and end points on
+the skeleton.
+
+### 3.1 Snapping clicks to the skeleton
+
+#### Method
+
+For a clicked point $q$, skeleton points $v$ that satisfy the condition below
+are candidates, and the one closest to $q$ becomes the start (or end) point.
+
+$$
+\lVert q - v \rVert \;\le\; m + r(v),
+\qquad
+m = \begin{cases}
+\max(2,\ 0.15\ \text{mm} / s) & \text{calibrated} \\
+12\ \text{px} & \text{uncalibrated}
+\end{cases}
+$$
+
+$m$ is the click margin. Because **the local vein radius** is added to it, a
+click anywhere inside a thick 1° vein is accepted, while on a thin vein only
+clicks near the centerline are. The dashed circle in panel (b) is the
+allowed range $m + r(v)$ at the snapped point.
+
+- If there is no candidate, tracing stops and reports the distance to the
+  nearest centerline and the allowed distance. Click on the vein again, or
+  fix the gap in the mask.
+- It also stops when both clicks snap to the same skeleton point.
+- There is no upper limit on the distance between the two clicks.
+
+### 3.2 Shortest path favoring thick veins
+
+#### Method
+
+Each edge of the graph gets the cost
+
+$$
+w(u,v) = \frac{\ell(u,v)}{\max\!\Bigl(1,\ \tfrac{d(u)+d(v)}{2}\Bigr)^{2}}
+$$
+
+and **Dijkstra's algorithm** (Dijkstra 1959) finds the path with the
+smallest total cost from start to end. Dividing length by the squared
+diameter makes thick veins "cheap" and thin veins "expensive". One pixel
+along a 10 px vein costs $1/100$, one 25th of the $1/4$ cost along a 2 px
+vein.
+
+#### Result
+
+![Paths between the base (lower right) and tip (upper left) of a 2° vein. Dashed: the shortest path by length alone. Cyan: the shortest path by the implemented cost.](../figures/vein-tracing/en/width_preference.png)
+
+In this synthetic mask, a thin vein crosses the arc of a 2° vein like a
+chord. The shortest path by length alone (242 px) takes this thin vein, but
+the implemented cost follows the 2° vein itself (247 px). Even if slightly
+longer, the path stays on the vein of continuous width.
+
+#### Cautions
+
+- The exponent 2 was chosen empirically; larger values favor thick veins
+  more strongly.
+- Gaps in the mask are not bridged automatically. If no path is found,
+  tracing stops; fix the mask with `Edit Vein Mask` and preview again.
+- If the path takes an unexpected detour, move an end point or fix the mask
+  before confirming.
+
+### 3.3 Tracing 2° veins does not pass through the 1° vein
+
+#### Method
+
+The 1° vein is thick, so it is a very "cheap" route under $w$. When tracing a
+2° vein, the cheapest path can therefore be a shortcut that runs along the
+1° vein to the next 2° vein and then reaches the tip through thin veins.
+
+To prevent this, tracing a 2° vein cannot pass skeleton points already
+painted as 1° (label 1). Since a 2° vein starts at the 1° vein, passage is
+allowed only **near the start point** (within $\max(2,\ 1.5\,d(\text{start}))$
+of it). Painting also never overwrites existing 1° pixels.
+
+#### Result
+
+![Paths between the base and tip (red ×) of a 2° vein. Red: the confirmed 1° vein; cyan: the traced path. This 2° vein narrows in the mask near its base.](../figures/vein-tracing/en/secondary_protection.png)
+
+This 2° vein narrows in the mask near its base, which often happens after
+thresholding. If the 1° vein could be used, the path would run along it to
+the next 2° vein and reach the tip through 3° veins (405 px, left). In the
+implementation the 1° vein is blocked, so the path goes through the narrow
+part and follows the intended 2° vein (190 px, right).
+
+#### Cautions
+
+- This protection only works when **the 1° vein has been confirmed first**.
+  Trace the 1° vein before the 2° veins.
+- Tracing the 1° vein has no such restriction.
+
+### 3.4 Painted region and preview
+
+#### Method
+
+For each point $v$ on the path, vein mask pixels within $r'(v) + 1$ px form
+the vein's **body** (`_vein_body`). Each pixel is judged by the radius of the
+nearest path point (using the nearest-neighbor indices of the EDT). $r'$ is
+the radius smoothed in section 4; with smoothing off, $r(v)$ is used as is.
+For 2° veins, existing 1° pixels are excluded.
+
+The body is first only shown as a cyan preview; order labels are not changed.
+`Confirm & Paint` rewrites the pixels of the body that are not yet the chosen
+order to that order.
+
+#### Checks and records at confirmation
+
+- Confirmation is refused if the vein mask, order labels, the two clicks, the
+  chosen order, or the smoothing setting has changed since the preview, so a
+  stale candidate never overwrites newer work.
+- Each confirmation appends the order, click positions, snapped end points,
+  path length, number of changed pixels, SHA-256 of the vein mask, and the
+  smoothing record to `order_labels.endpoint_traces`, which is carried into
+  the export and resume.
+- `Undo Last Vein` restores only the pixels changed by the last vein. It does
+  nothing if pixels were painted by hand afterward or the mask has changed.
+
+## 4. Smoothing the painted width
+
+### Purpose
+
+The skeleton radius $r(v)$ jitters with the EDT steps and bulges at
+junctions. Painted as is, it leaves "bumps" at junctions and paints part of
+each 2° vein's base as 1°. Only the radius along the path is smoothed; the
+centerline does not move (`Smooth trace width (spline)`, on by default).
+
+### Method
+
+1. Take the radius $r(x)$ against the cumulative distance $x$ along the path.
+   With fewer than five path points, use it as is without smoothing.
+2. Compute a typical radius $c = \max(1,\ \operatorname{median} r)$ and scale
+   distances by $c$, so that enlarging the image does not change the
+   smoothness.
+3. Sample the path at up to 512 evenly spaced points and interpolate the
+   radius linearly.
+4. Compute a local baseline $b(x)$ with a moving median over a window of
+   about $8c$.
+5. **Near junctions** (within $2\,r(x)$ of a junction), drop samples that are
+   clearly thicker than the baseline:
+
+$$
+r(x) > b(x) + \max\bigl(0.5\ \text{px},\ 0.05\,b(x)\bigr)
+$$
+
+   Being near a junction alone is not enough to drop a sample, so that a 1°
+   vein with many fine branches does not lose most of its samples.
+6. Fit a **cubic smoothing spline** to the remaining samples, with the
+   smoothness $\lambda$ chosen by generalized cross-validation (GCV; Craven &
+   Wahba 1979) (SciPy's `make_smoothing_spline`).
+7. Do not extrapolate over excluded stretches at either end; extend them with
+   the nearest kept value. The result is clipped to
+   $[\max(0.5,\ \min r_{\text{kept}}),\ \max r_{\text{kept}}]$, so it never
+   produces negative widths or bulges beyond what was observed.
+
+Monotonic thinning is not enforced, so gentle swellings and tapering toward
+the tip remain. With fewer than five kept points the original radius is
+used; if the spline cannot be computed, linear interpolation of the kept
+points is used. The method actually applied, the number of dropped samples,
+and each setting are saved per trace in `width_smoothing`.
+
+### Result
+
+![Radius along the 1° vein of the synthetic mask. Gray: skeleton radius (EDT); cyan: smoothed painted width; purple vertical lines: junctions.](../figures/vein-tracing/en/width_smoothing.png)
+
+The skeleton radius jumps by about 1 px with the EDT steps and spikes
+locally at junctions. The smoothed radius removes this jitter and the spikes
+while keeping the thinning from base to apex. In this example, 6 of the 252
+evenly spaced samples near junctions were dropped and 246 were fitted.
+
+### Cautions
+
+- The painted region stays inside the original vein mask, so roughness of the
+  mask outline remains.
+- Pixels already painted stay even if they fall outside a new candidate. To
+  replace a confirmed bump, undo the last vein or return those pixels to
+  Uncertain, then confirm again.
+- After switching smoothing on or off, preview again and compare before
+  confirming.
+
+## 5. Length and VLA by order
+
+### Purpose
+
+Find the total vein length $L_k$ of each order $k$ and the VLA (vein length
+per area).
+
+### Method
+
+The export measures lengths again from **the order labels at that moment**,
+not from the paths at confirmation, so manual repainting is included.
+
+- **1° vein**: the label-1 region is skeletonized, and the length of the
+  **single path** joining the snapped end points of the last confirmed 1°
+  vein is measured with the same cost as in section 3.2
+  (`primary_path_skeleton`). If no end points are recorded, the two ends of
+  the best-supported connected component are estimated by two searches
+  weighted by length × diameter². Both assume a leaf with a single 1° vein.
+- **2° and 3° veins**: each label region is skeletonized and split by skan
+  into branches at junctions and end points; $L_k$ is the sum of branch
+  lengths.
+- **Combined rows** (1° + 2°, and major = 1° to 3° following Sack & Scoffoni
+  (2013)): the **sum** of the per-order $L_k$. Re-skeletonizing the combined
+  region let the skeleton cut corners at order boundaries, which could make
+  major shorter than 1°.
+- Label 4 (Uncertain) is not counted in any order.
+
+$$
+L_k = s \sum_{\text{branch } b} \;\sum_{(u,v) \in b} \ell(u,v) \quad [\text{mm}],
+\qquad
+\mathrm{VLA}_k = \frac{L_k}{A} \quad [\text{mm mm}^{-2}]
+$$
+
+$A$ is either the area of the confirmed leaf mask, $|L|\,s^2$, or a leaf area
+measured separately (mm² or cm²).
+
+### Result
+
+![(a) The synthetic mask after painting the 1° vein and ten 2° veins by two clicks each. (b) Near a junction on the 1° vein. Black: skeleton of the 1° label region (all branches); white: the single path that is measured.](../figures/vein-tracing/en/result_and_primary_length.png)
+
+Skeletonizing the 1° label region produces short branches (spurs) from the
+rough outline where 2° veins were attached. All branches add up to 918 px,
+while the single path is 876 px. Measuring the 1° vein as a single path keeps
+these spurs out. The purple at the right end (base) of (a) is the rounded end
+of the vein beyond the end of the skeleton, which is not painted with any
+order.
+
+### Cautions
+
+- Spur removal (`prune_spurs` in
+  [section 4.8 of the supplement](auto-order-archive.qmd)) is **not**
+  applied to 2° and 3° lengths. Thick label regions can come out longer by
+  the length of their spurs.
+- Lengths measured along pixel chains come out up to about 8% too long,
+  depending on the line direction (at 22.5°). They are exact at 0°
+  (horizontal or vertical) and 45° (diagonal). The bias depends only on
+  direction, not on width or order.
+
+![Ratio of measured to true length for straight lines measured as pixel chains (from the supplement).](../figures/auto-order/en/chain_length_bias.png)
+
+## Overall cautions
+
+- The figures in sections 3–5 use synthetic data. In real leaves, gaps or
+  dirt in the mask, multiple 1° veins, and so on can make the path differ
+  from what you expect. Always check the preview before confirming.
+- The errors of $L_1$, $L_2$, and VLA have not yet been evaluated
+  quantitatively against leaves painted by hand.
+
+## Parameters
+
+| Name | Value | Role |
+|---|---|---|
+| Gaussian $\sigma$ | 1.0 px (can be changed in the settings file) | Strength of smoothing |
+| Vein fraction warning | 45% | Warn when veins exceed this fraction of the leaf |
+| Click margin $m$ | 0.15 mm (at least 2 px); 12 px uncalibrated | Allowed snapping distance (added to the vein radius) |
+| Cost exponent | 2 | How strongly thick veins are favored |
+| Where a 2° trace may use the 1° vein | $\max(2,\ 1.5\,d)$ px from the start | Only where the 2° vein leaves the 1° vein |
+| Painted range | radius + 1 px | Range painted as the body around the path |
+| Smoothing samples | at most 512 | Evenly spaced samples along the path |
+| Baseline window | about $8c$ ($c$ = typical radius) | Window of the moving median |
+| Near a junction | within 2 × radius | Range checked for spikes |
+| Spike test | $\max(0.5\ \text{px},\ 5\%)$ | Allowed increase over the baseline |
+| Spline smoothness | automatic by GCV | Cubic smoothing spline |
+
+## References
+
+- Bühler, J., Rishmawi, L., Pflugfelder, D., Huber, G., Scharr, H., Hülskamp, M., Koornneef, M., Schurr, U., & Jahnke, S. (2015). phenoVein—A tool for leaf vein segmentation and analysis. *Plant Physiology*, 169(4), 2359–2370. <https://doi.org/10.1104/pp.15.00974>
+- Craven, P., & Wahba, G. (1979). Smoothing noisy data with spline functions. *Numerische Mathematik*, 31, 377–403.
+- Dijkstra, E. W. (1959). A note on two problems in connexion with graphs. *Numerische Mathematik*, 1, 269–271.
+- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
+- Sack, L., & Scoffoni, C. (2013). Leaf venation: structure, function, development, evolution, ecology and applications in the past, present and future. *New Phytologist*, 198, 983–1000.

@@ -1,0 +1,488 @@
+---
+title: "Extracting veins"
+---
+
+## Importing libraries
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+from skimage.io import imread
+from skimage.morphology import (
+    skeletonize,
+    medial_axis,
+    remove_small_objects,
+    remove_small_holes,
+    closing,
+    opening,
+    disk,
+    dilation
+)
+from skimage.filters import gaussian, threshold_otsu
+
+from skan import Skeleton
+from skan.csr import summarize
+import pandas as pd
+
+from leaf_vein_order.threshold import to_grayscale
+```
+
+## Reading the image
+
+Read the image to analyze. No sample image is included, so replace the path
+with an image you have.
+
+```{python}
+# Read the image
+file_path = "path/to/your_leaf_image.png"
+img = imread(file_path)
+
+print(type(img))
+print(img.shape)
+print(img.dtype)
+```
+
+Look at the image.
+
+```{python}
+fig, ax = plt.subplots()
+if img.ndim == 2:
+    ax.imshow(img, cmap="gray")
+else:
+    ax.imshow(img)
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+## Converting to grayscale
+
+If the image is RGB or RGBA, convert it to grayscale with `to_grayscale()`,
+the same function the GUI uses. The alpha channel of an RGBA image is
+ignored.
+
+```{python}
+gray = to_grayscale(img)
+
+# Roughly scale the values to 0-1
+if gray.max() > 1:
+    gray = gray / 255
+```
+
+## Cropping
+
+Crop the image to an ROI. As an example, crop the range
+(ymin, xmin, ymax, xmax) = (2000, 2000, 5000, 5000).
+
+```{python}
+bbox = (2000, 2000, 5000, 5000) # (ymin, xmin, ymax, xmax)
+
+fig, ax = plt.subplots()
+ax.imshow(gray, cmap="gray")
+rect = plt.Rectangle((bbox[1], bbox[0]), bbox[3]-bbox[1], bbox[2]-bbox[0], edgecolor="red", facecolor="none", lw=2)
+ax.add_patch(rect)
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+img_crop = gray[bbox[0]:bbox[2], bbox[1]:bbox[3]]
+```
+
+## Gaussian smoothing
+
+Smooth the image with a Gaussian filter, with sigma set to 1.
+
+```{python}
+img_smooth = gaussian(img_crop, sigma=1)
+
+# Show side by side
+fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(8, 4), sharex=True, sharey=True)
+axes[0].imshow(img_crop, cmap="gray")
+axes[0].set_title("cropped image")
+
+axes[1].imshow(img_smooth, cmap="gray")
+axes[1].set_title("smoothed image")
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+## Thresholding
+
+Binarize the image before analysis. Here the threshold is chosen by Otsu's
+method; in napari it can be adjusted. In this image the veins are darker than
+the background, so `img_smooth < threshold` is the foreground. In the GUI this
+corresponds to turning on `Invert threshold`.
+
+```{python}
+threshold = threshold_otsu(img_smooth)
+img_binary = img_smooth < threshold
+
+print(f"Otsu threshold: {threshold:.6f}")
+print(f"Binary foreground pixels: {np.count_nonzero(img_binary)}")
+
+# Show side by side
+fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(8, 4), sharex=True, sharey=True)
+axes[0].imshow(img_crop, cmap="gray")
+axes[0].set_title("cropped image")
+
+axes[1].imshow(img_binary, cmap="gray")
+axes[1].set_title("binary image")
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+## Cleaning up
+
+Remove small holes and specks.
+
+```{python}
+# Remove small specks
+max_size = 100
+vein_mask = remove_small_objects(img_binary, max_size=max_size)
+
+# Show side by side
+fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(8, 4), sharex=True, sharey=True)
+axes[0].imshow(img_binary, cmap="gray")
+axes[0].set_title("binary image")
+
+axes[1].imshow(vein_mask, cmap="gray")
+axes[1].set_title("filtered image")
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+Fill holes inside the veins and smooth their outlines.
+
+```{python}
+# Fill holes inside thick veins
+vein_mask = remove_small_holes(vein_mask, max_size=500)
+# Tidy the outlines a little
+vein_mask = closing(vein_mask, footprint=disk(2))
+vein_mask = opening(vein_mask, footprint=disk(1))
+
+# Show side by side
+fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(8, 4), sharex=True, sharey=True)
+axes[0].imshow(img_binary, cmap="gray")
+axes[0].set_title("binary image")
+
+axes[1].imshow(vein_mask, cmap="gray")
+axes[1].set_title("filtered image")
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+## Skeletonizing
+
+Make a skeleton from the cleaned `vein_mask`. It corresponds to the skeleton
+layer the GUI makes from the mask layer.
+
+```{python}
+skeleton = skeletonize(vein_mask)
+
+print(f"Mask foreground pixels: {np.count_nonzero(vein_mask)}")
+print(f"Skeleton pixels: {np.count_nonzero(skeleton)}")
+
+# Show side by side
+fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(8, 4), sharex=True, sharey=True)
+axes[0].imshow(vein_mask, cmap="gray")
+axes[0].set_title("post-processed mask")
+
+axes[1].imshow(skeleton, cmap="gray")
+axes[1].set_title("skeleton image")
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+Overlay it on the mask, thickening the skeleton for display and drawing it in
+red.
+
+```{python}
+fig, ax = plt.subplots()
+
+ax.imshow(vein_mask, cmap="gray")
+
+# Thicken the skeleton for display
+skeleton_display = dilation(skeleton, footprint=disk(3))
+
+skeleton_overlay = np.zeros((*skeleton.shape, 4), dtype=np.float32)
+skeleton_overlay[skeleton_display] = [1, 0, 0, 1]  # red, alpha=1
+
+ax.imshow(skeleton_overlay)
+ax.set_title("skeleton overlay")
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+## Estimating vein width
+
+The distance transform of the mask gives how far each foreground pixel is
+from the background. Doubling this distance on the skeleton gives an
+approximate local diameter.
+
+The value depends on the threshold and the mask cleanup, so treat it as a
+hint before manual checking, not as a decision value for classifying major
+and minor veins automatically.
+
+```{python}
+medial_skeleton, radius_px = medial_axis(vein_mask, return_distance=True)
+diameter_px = radius_px * 2
+diameter_on_skeleton = np.where(skeleton, diameter_px, np.nan)
+
+print(pd.Series(diameter_px[skeleton], name="skeleton-diameter-px").describe())
+
+fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(9, 4), sharex=True, sharey=True)
+axes[0].imshow(vein_mask, cmap="gray")
+axes[0].set_title("post-processed mask")
+
+diameter_image = axes[1].imshow(diameter_on_skeleton, cmap="magma")
+axes[1].set_title("diameter on skeleton (px)")
+fig.colorbar(diameter_image, ax=axes[1], fraction=0.046, pad=0.04)
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+As before, thicken it and overlay it.
+
+```{python}
+fig, ax = plt.subplots()
+ax.imshow(vein_mask, cmap="gray")
+
+# An image with values only on the skeleton
+diameter_on_skeleton = np.where(skeleton, diameter_px, 0)
+
+# One footprint for both steps
+foot = disk(5)
+
+# Thicken the image with its values
+diameter_display = dilation(diameter_on_skeleton, footprint=foot)
+
+# A mask that only limits the displayed area
+display_mask = dilation(skeleton, footprint=foot)
+
+# Make everything off the skeleton transparent
+diameter_display = np.where(display_mask, diameter_display, np.nan)
+
+im = ax.imshow(diameter_display, cmap="magma", alpha=0.9)
+ax.set_title("diameter-colored skeleton overlay")
+fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="diameter (px)")
+
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+## Extracting branches and nodes
+
+Use `skan` to turn the skeleton into a table of branches. In `branch-type`,
+0 is tip-tip, 1 is tip-junction, 2 is junction-junction, and 3 is a cycle.
+
+```{python}
+skeleton_graph = Skeleton(skeleton, spacing=1)
+branch_table = summarize(skeleton_graph, separator="-").copy()
+branch_table["branch-id"] = np.arange(len(branch_table))
+
+branch_type_labels = {
+    0: "tip-tip",
+    1: "tip-junction",
+    2: "junction-junction",
+    3: "cycle",
+}
+branch_table["branch-type-label"] = branch_table["branch-type"].map(branch_type_labels)
+
+mean_diameter = []
+median_diameter = []
+max_diameter = []
+
+for branch_index in range(skeleton_graph.n_paths):
+    coords = skeleton_graph.path_coordinates(branch_index).astype(int)
+    branch_diameter = diameter_px[coords[:, 0], coords[:, 1]]
+    mean_diameter.append(float(np.mean(branch_diameter)))
+    median_diameter.append(float(np.median(branch_diameter)))
+    max_diameter.append(float(np.max(branch_diameter)))
+
+branch_table["mean-diameter-px"] = mean_diameter
+branch_table["median-diameter-px"] = median_diameter
+branch_table["max-diameter-px"] = max_diameter
+
+spur_length_px = 20
+branch_table["spur-candidate"] = (
+    (branch_table["branch-type"] == 1)
+    & (branch_table["branch-distance"] <= spur_length_px)
+)
+
+print(f"Number of branches: {len(branch_table)}")
+print(branch_table["branch-type-label"].value_counts().to_string())
+print(
+    branch_table[
+        ["mean-diameter-px", "median-diameter-px", "max-diameter-px"]
+    ].describe().to_string()
+)
+print(
+    branch_table[
+        [
+            "branch-distance",
+            "branch-type-label",
+            "mean-diameter-px",
+            "median-diameter-px",
+            "max-diameter-px",
+            "spur-candidate",
+        ]
+    ]
+    .head(10)
+    .to_string(index=False)
+)
+```
+
+Nodes are classified by their degree in the skeleton graph: degree 1 is an
+endpoint, degree 2 is an ordinary pixel along a line, and degree 3 or more is
+a branchpoint.
+
+```{python}
+node_table = pd.DataFrame(
+    {
+        "node-id": np.arange(len(skeleton_graph.degrees)),
+        "coord-y-px": skeleton_graph.coordinates[:, 0],
+        "coord-x-px": skeleton_graph.coordinates[:, 1],
+        "degree": skeleton_graph.degrees,
+    }
+)
+node_table["image-y-px"] = node_table["coord-y-px"] + bbox[0]
+node_table["image-x-px"] = node_table["coord-x-px"] + bbox[1]
+node_table["node-type"] = "path"
+node_table.loc[node_table["degree"] == 1, "node-type"] = "endpoint"
+node_table.loc[node_table["degree"] >= 3, "node-type"] = "branchpoint"
+
+key_node_table = node_table[node_table["node-type"] != "path"].copy()
+
+print(key_node_table["node-type"].value_counts().to_string())
+print(key_node_table.head(10).to_string(index=False))
+```
+
+## Checking spur-pruning candidates
+
+No pruning is done here; short terminal branches are only listed as
+candidates. `spur_length_px` was meant to become adjustable in the GUI.
+
+```{python}
+spur_candidates = branch_table[branch_table["spur-candidate"]].sort_values(
+    "branch-distance"
+)
+
+print(f"Spur candidates at <= {spur_length_px} px: {len(spur_candidates)}")
+print(
+    spur_candidates[
+        [
+            "branch-distance",
+            "branch-type-label",
+            "mean-diameter-px",
+            "image-coord-src-0",
+            "image-coord-src-1",
+            "image-coord-dst-0",
+            "image-coord-dst-1",
+        ]
+    ]
+    .head(20)
+    .to_string(index=False)
+)
+```
+
+```{python}
+# Take the spur candidates by branch-id
+spur_candidates = branch_table[branch_table["spur-candidate"]].copy()
+
+fig, ax = plt.subplots(figsize=(8, 8))
+ax.imshow(vein_mask, cmap="gray")
+
+# Draw every branch in light cyan
+for branch_id in branch_table["branch-id"]:
+    coords = skeleton_graph.path_coordinates(branch_id)
+    ax.plot(coords[:, 1], coords[:, 0], color="cyan", linewidth=1, alpha=0.6)
+
+# Highlight spur candidates in yellow
+for branch_id in spur_candidates["branch-id"]:
+    coords = skeleton_graph.path_coordinates(branch_id)
+    ax.plot(coords[:, 1], coords[:, 0], color="yellow", linewidth=2.5, alpha=1.0)
+
+# Draw endpoints and branchpoints
+endpoint_table = node_table[node_table["node-type"] == "endpoint"]
+branchpoint_table = node_table[node_table["node-type"] == "branchpoint"]
+
+ax.scatter(
+    endpoint_table["coord-x-px"],
+    endpoint_table["coord-y-px"],
+    s=20,
+    c="lime",
+    label="endpoint",
+    zorder=3,
+)
+
+ax.scatter(
+    branchpoint_table["coord-x-px"],
+    branchpoint_table["coord-y-px"],
+    s=30,
+    c="red",
+    label="branchpoint",
+    zorder=3,
+)
+
+ax.set_title("branches / nodes / spur candidates")
+ax.legend(loc="upper right")
+fig.tight_layout()
+plt.show()
+plt.close(fig)
+```
+
+## Width hints before separating major and minor veins
+
+Major and minor veins are not classified automatically here. Branches with a
+large width are still worth checking as major vein candidates. Use this table
+as a hint when making order labels by hand in napari.
+
+```{python}
+wide_branch_candidates = branch_table.sort_values(
+    ["mean-diameter-px", "branch-distance"],
+    ascending=[False, False],
+).head(20)
+
+print(
+    wide_branch_candidates[
+        [
+            "branch-distance",
+            "branch-type-label",
+            "mean-diameter-px",
+            "median-diameter-px",
+            "max-diameter-px",
+            "image-coord-src-0",
+            "image-coord-src-1",
+            "image-coord-dst-0",
+            "image-coord-dst-1",
+        ]
+    ].to_string(index=False)
+)
+```
+
+Going forward, it is safest to start from manual labels and add width,
+connectivity, and distance from the midrib as supporting information.
+"Automatic candidates + correction in napari" is more robust than fully
+automatic classification against differences in imaging conditions and
+broken veins.
+
+`skan` is well suited to building a branch table reliably. On the other hand,
+a branchpoint may be a cluster of several pixels, and branches near junctions
+may be split into small pieces. When connecting this to the GUI, use the
+branch table to support visualization, candidate suggestions, and manual
+correction rather than as the final classification.

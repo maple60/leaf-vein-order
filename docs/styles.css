@@ -1,0 +1,5 @@
+/* Only show the page links for the current document language. */
+html[lang="en"] .navbar .nav-item:has(> .nav-link .menu-text [lang="ja"]),
+html[lang="ja"] .navbar .nav-item:has(> .nav-link .menu-text [lang="en"]) {
+  display: none;
+}

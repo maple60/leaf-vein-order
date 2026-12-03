@@ -1,0 +1,61 @@
+project:
+  type: website
+  output-dir: _site
+
+lang: en
+
+website:
+  title: Leaf Vein Order
+  repo-url: https://github.com/maple60/leaf-vein-order
+  navbar:
+    left:
+      - href: index.qmd
+        text: '<span lang="en">Home</span>'
+      - href: user-guide.qmd
+        text: '<span lang="en">User guide</span>'
+      - text: '<span lang="en">Specimens</span>'
+        menu:
+          - href: scanning-protocol.qmd
+          - href: venation-guide.qmd
+      - text: '<span lang="en">Methods</span>'
+        menu:
+          - href: methods/vein-tracing.qmd
+          - href: methods/skeletonization.qmd
+          - href: methods/auto-order-archive.qmd
+      - text: '<span lang="en">Development</span>'
+        menu:
+          - href: development/index.qmd
+          - href: development/code-walkthrough.qmd
+      - href: ja/index.qmd
+        text: '<span lang="ja">ホーム</span>'
+      - href: ja/user-guide.qmd
+        text: '<span lang="ja">使い方</span>'
+      - text: '<span lang="ja">標本と画像</span>'
+        menu:
+          - href: ja/scanning-protocol.qmd
+          - href: ja/venation-guide.qmd
+      - text: '<span lang="ja">方法</span>'
+        menu:
+          - href: ja/methods/vein-tracing.qmd
+          - href: ja/methods/skeletonization.qmd
+          - href: ja/methods/auto-order-archive.qmd
+      - text: '<span lang="ja">開発</span>'
+        menu:
+          - href: ja/development/index.qmd
+          - href: ja/development/code-walkthrough.qmd
+    right:
+      - href: index.qmd
+        text: English
+      - href: ja/index.qmd
+        text: 日本語
+
+execute:
+  eval: false
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    include-after-body: _includes/language-switch.html

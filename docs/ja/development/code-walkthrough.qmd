@@ -1,5 +1,6 @@
 ---
-title: "Leaf Vein Order の挙動と関数の流れ"
+title: "コードの読み方"
+subtitle: "Leaf Vein Order の挙動と関数の流れ"
 format:
   html:
     toc: true
@@ -49,7 +50,7 @@ format:
 | 計測・保存 | 現在の次数ラベルと葉面積 → 骨格長・VLAを計算 → CSV・NPY・QC画像・YAML | `widgets/measurement.py` の `prepare_export()` → `run_export_job()` → `order.py`。[計測](#measurement-guide)・[出力](#export-guide) |
 | 解析の再開 | 出力フォルダと元画像 → 内容を検証 → レイヤーと操作欄を復元 | `resume.py` の `read_saved_analysis()` → `widgets/resume.py` の `ResumeWorkflow.restore()` |
 | 次の葉へ進む | 現在の画像 → 確認後に関連レイヤーを外す → 次の画像を開ける状態 | `CropWidget.reset_analysis()` → `WorkflowLayers.reset_source()`。保存済みファイルは残る |
-| 既定値・案内表示 | YAMLの既定値を操作欄へ適用。フォリプカは開いた工程の説明を表示 | 設定は `widgets/settings.py` と `settings.py`。案内は `widgets/assistant.py`。[設定の詳細](#settings-guide) |
+| 既定値・案内表示 | YAMLの既定値を操作欄へ適用。フォリプカは開いた工程の説明を英語または日本語で表示 | 設定は `widgets/settings.py` と `settings.py`。案内は `widgets/assistant.py`。[設定の詳細](#settings-guide) |
 
 ### 例：2点指定の機能だけを追う
 
@@ -86,7 +87,7 @@ flowchart TD
 - `widgets/layers.py` は「この次数ラベルの元の葉脈マスクはどれか」など、レイヤー同士の対応を持ちます。対応表の一覧は必要になったときに確認すれば十分です。
 - `auto_order.py` の旧一括推定は現在のUIから呼びません。ただし同じファイルの `_VeinGraph`・`_vein_body()` は半自動追跡で、`primary_path_skeleton()` は1°の測定で使います。
 - `widgets/vein_paths.py` / `paths.py` は別方式の手描き折れ線計測です。現在のUIには出していません。2点指定を理解するために先に読む必要はありません。
-- 現行の計算（2段階Otsu、骨格、2点指定の追跡、塗り幅の平滑化、長さ）は [アルゴリズム](vein_order_algorithms.qmd) にまとめています。旧一括推定の方法と実データでの数値例は [補足資料](supplement_auto_order.qmd) に残しています。
+- 現行の計算（2段階Otsu、骨格、2点指定の追跡、塗り幅の平滑化、長さ）は [アルゴリズム](../methods/vein-tracing.qmd) にまとめています。旧一括推定の方法と実データでの数値例は [補足資料](../methods/auto-order-archive.qmd) に残しています。
 
 ## 実データの編集と出力
 
@@ -537,6 +538,7 @@ Export のたびに `<時刻>_<画像名>_metadata.yaml` を書き出し、同�
 
 | キー | 推奨値 | 内容 |
 |---|---|---|
+| `display.language` | `en` | ガイドの言語（`en` または `ja`）。`Settings` セクションの **Guide language** で選ぶとここに保存される |
 | `calibration.method` / `value` | `dpi` / 1200 | 校正方法と値。2次脈の太さを測れる解像度を推奨値にしている |
 | `scale_bar.length_mm` | 10 | Apply Scale 後に描く表示用バーの長さ |
 | `mask.gaussian_sigma` / `invert_threshold` | 1.0 / false | 平滑化と閾値の向き（向きは Apply Otsu が自動で上書き） |

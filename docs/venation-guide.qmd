@@ -1,0 +1,207 @@
+---
+title: "Telling veins apart"
+subtitle: "A guide to vein orders and venation types based on Ellis et al. (2009)"
+toc-depth: 2
+---
+
+When telling veins apart, it helps to **find the thick framework first and then
+look at the mesh that fills it**. This page is an introductory guide, drawn
+from the *Manual of Leaf Architecture*, for observing leaves of broadleaved
+trees with reticulate venation.
+
+Start by keeping two questions apart.
+
+| Question | What to observe | Example record |
+|---|---|---|
+| **Order**: which level of the framework is this vein? | Width, course, and relation to other veins | 1°, 2°, 3° vein |
+| **Framework / fabric**: how are the veins arranged? | Radiating, reaching the margin, forming loops, forming a mesh | Pinnate, craspedodromous, reticulate |
+
+Describe the venation **level by level**, for example "1° vein pinnate, 2°
+veins looping near the margin, 3° veins reticulate".
+
+## 1. Order of observation
+
+1. **Look at the whole leaf.** Find where the petiole attaches, the base, the
+   apex, and the margin. In a partial image it is hard to tell whether a thick
+   vein is 1° or 2°.
+2. **Find the thickest veins.** Compare them where veins look thick, such as
+   the center or the base, not only where they have thinned near the tip.
+3. **Find the thickest mesh that fills the framework.** In many leaves this is
+   the 3° veins. Once the 1° and 3° veins are seen, the 2° veins, the framework
+   between them, fall into place.
+4. **Follow the 2° veins toward the margin.** See whether they reach the
+   margin, join the next 2° vein, or thin out into the mesh.
+5. **Zoom in on the minor veins.** Check the arrangement of the 3° veins, the
+   4° and higher veins, the smallest closed meshes, and the veinlets that end
+   inside them.
+
+Check how visible the veins are on the abaxial side or in transmitted light,
+and use cleared specimens or close-ups as needed. When fine veins cannot be
+seen, record "cannot be judged in this image" rather than "absent". This way
+of recording is a practical suggestion of this page; the basis for judging
+orders is pp. 47–56 of the Manual.
+
+## 2. Telling 1°, 2°, and 3° veins apart
+
+![How 1°, 2°, and 3° veins relate, with a close-up of the smallest closed meshes.](figures/venation-guide/en/orders.svg){#fig-vein-orders width=900 fig-alt="Left: a thick central 1° vein, 2° veins running toward the margin, and 3° veins linking them. Right: an areole enclosed by fine veins and an FEV ending inside it."}
+
+| Order | Clues | Cautions |
+|---|---|---|
+| **Primary (1°) vein** | The thickest framework. Usually runs from near the base toward the apex, thinning gradually | Not necessarily only the one midrib; some leaves also have lateral 1° veins |
+| **Secondary (2°) vein** | Framework thinner than 1° and thicker than 3°. The main 2° veins run from the 1° vein toward the margin | May include several sets with different widths and courses; not all reach the margin |
+| **Tertiary (3°) vein** | The thickest set of veins that broadly fill the framework. Often joins 2° veins to each other or to the 1° vein | Fairly even in width along its course. Can be ladder-like as well as reticulate |
+| **4° and higher** | Distinguish successively finer meshes than the 3° veins by width and course | Not always clearly separable; do not force a number |
+
+The Manual recognizes 4–7 orders in many angiosperm leaves, but the
+boundaries between orders are not always clear. In some leaves the veins
+filling the "field" of the leaf are 2° rather than 3° veins (pp. 47–56,
+especially p. 53 and Fig. 147).
+
+::: {.callout-important title="An order does not increase at every branching"}
+Vein order is a **classification separate from the number of branchings or
+the depth of a graph counted from the tips**. It is judged from width and
+course together. A vein that forks into two of similar width keeps the same
+order after the fork. In higher orders, a clearly thinner vein leaving a
+parent vein that continues is the clue to the next order (p. 47).
+:::
+
+### Veins that are easily confused
+
+- **Intersecondary veins** lie between the main 2° veins and run in a
+  similar direction, but are usually shorter and intermediate in width
+  between the main 2° and the 3° veins. The Manual counts them among the 2°
+  veins. Do not conclude "thin vein from the midrib, so 3°" too quickly
+  (pp. 54–55, 80–83).
+- **Intramarginal secondary veins** run nearly parallel to the margin with
+  blade outside them. Distinguish them from marginal secondaries, which run
+  along the margin itself (pp. 54–56).
+- **1° and 2° veins that thin toward their ends**: do not reassign them to a
+  higher order from the width at the end; check their continuous course from
+  the base.
+
+## 3. Arrangement of the 1° veins
+
+![Pinnate, actinodromous, and acrodromous arrangements.](figures/venation-guide/en/primary-frameworks.svg){#fig-primary-frameworks width=900 fig-alt="Pinnate: a single 1° vein. Actinodromous: several 1° veins radiate from one point. Acrodromous: several 1° veins arch toward the apex."}
+
+| Arrangement | Key point |
+|---|---|
+| **Pinnate** | A single 1° vein; the framework to each side is 2° |
+| **Actinodromous** | Three or more 1° veins radiate from one point |
+| **Acrodromous** | Three or more 1° veins arch from a common origin and converge toward the apex |
+
+In the Manual, "palmate" is broader than the everyday "hand-shaped": besides
+the last two above, it also includes flabellate, parallelodromous, and other
+types. Whether a leaf is lobed and whether it has several 1° veins are
+separate questions.
+
+**When unsure whether a thick lateral vein is 1°**, look at its origin and
+course, and use the Manual's guideline: a vein near the base that is **at
+least 75%** as thick as the thickest 1° vein where it branches off is a
+candidate additional 1° vein. Near this boundary judging is hard, so do not
+decide by the ratio alone; check the whole leaf (p. 51, pp. 57–60).
+
+## 4. Where the 2° veins go
+
+The basic step is to **follow the main 2° veins in the middle of the blade
+from their origin toward the margin**. Do not decide the type from the apex
+or base alone (pp. 64–72).
+
+![Four 2° types: reaching the margin, forking near the margin, forming loops of 2° width, and thinning to join through 3° veins.](figures/venation-guide/en/secondary-frameworks.svg){#fig-secondary-frameworks width=1000 fig-alt="Each panel shows the right half of a leaf. Craspedodromous veins reach the margin; semicraspedodromous veins fork into a branch to the margin and one joining the next 2° vein toward the apex; brochidodromous veins form loops of 2° width; eucamptodromous veins thin and join through 3° veins."}
+
+| Type | How to recognize it |
+|---|---|
+| **Craspedodromous** | 2° veins end at the margin or at a vein running along it |
+| **Semicraspedodromous** | Forks near the margin; one branch ends at the margin, the other joins the next 2° vein toward the apex |
+| **Simple brochidodromous** | 2° veins form a series of clear arches that **keep 2° width**; the main 2° veins do not reach the margin |
+| **Eucamptodromous** | 2° veins thin before reaching the margin and join the next 2° vein through 3° veins; **no marginal loops of 2° width** |
+
+These are the four basic types. Others include festooned types with several
+series of loops, reticulodromous veins that dissolve into a fine mesh, and
+cladodromous veins that branch freely toward the margin. If the course
+changes within one leaf, record the parts separately and, if needed, as
+mixed.
+
+::: {.callout-tip title="Teeth alone do not decide the type"}
+Even in a toothed leaf, the main 2° veins do not necessarily enter the teeth;
+a thin vein from a marginal loop may enter a tooth instead. **Check the order
+of the vein entering a tooth** before deciding the type. The Manual also notes
+that the margin and the course of the 2° veins are not necessarily linked
+(p. 64).
+:::
+
+## 5. 3° veins and finer meshes
+
+### 3° veins: crossing, reticulate, or ramified
+
+Zoom in on the area between two adjacent main 2° veins. Sorting the 3° veins
+there (intercostal tertiaries) into three groups first gives a clear overview
+(pp. 84–88).
+
+| Arrangement | What you see |
+|---|---|
+| **Percurrent** | Crosses to the next 2° vein. Mostly parallel, unbranched crossings are opposite; crossings with regular angular offsets near the middle are alternate; both together are mixed |
+| **Reticulate** | Joins other 3° or 2° veins to form a mesh. Also look at the regularity of mesh shape, size, and junction angles |
+| **Ramified** | Branching. Also look at which way it branches and whether it joins an opposing vein of the same order |
+
+Opposite and alternate here do not mean the arrangement along the midrib.
+They describe **the paths of 3° veins crossing between 2° veins**.
+
+### The smallest meshes and the veins ending inside them
+
+See also the right panel of @fig-vein-orders.
+
+- **Areole** (the smallest area completely enclosed by veins): if a smaller
+  closed mesh lies inside, look at that one. The veins forming its sides need
+  not all be of the same order. Observe how uniform the shape, size, and
+  number of sides are (p. 98).
+- **Freely ending veinlet (FEV)**: a fine vein that enters a mesh and ends
+  without joining the vein on the other side. Record whether it is
+  unbranched, branched once, or branched several times. "FEV" does not mean a
+  particular order number common to all species (pp. 56, 99–100).
+
+A vein that breaks off in an image may also be too thin, weakly stained, out
+of focus, or lost in thresholding. As a note on image observation, this page
+recommends **not concluding from a binary image alone that FEVs or closed
+meshes are absent**.
+
+## 6. Recording doubtful cases and using this for image analysis
+
+| Situation | What to check |
+|---|---|
+| Width alone does not separate 2° from 3° | Compare the framework and mesh repeated across the leaf, and look at course and connections |
+| A loop is visible | Check whether the loop has 2° width or is formed by thinner veins |
+| One spot departs from the typical pattern | Check several areas (middle, base, apex, both sides) and record the differences |
+| 4° and 5° cannot be separated | Record only what can be distinguished, such as "4° and higher" or "higher-order veins" |
+| A vein continues outside the image | Do not treat the cut end as a natural ending; go back to the whole image |
+
+Labels from this repository's [semi-automatic tracing of vein orders by two
+clicks](methods/vein-tracing.qmd) are assigned while checking them against
+morphological judgments like these. **Paths found from image width and
+connectivity do not necessarily match the orders of Ellis et al.** Check in
+particular for multiple 1° veins, intersecondary veins, loops, and gaps in the
+image.
+
+An example record follows. It is not the result for a particular species or
+specimen.
+
+> One 1° vein, pinnate. Main 2° veins in the middle of the blade simple brochidodromous. 3° veins between 2° veins reticulate. 4° and higher not distinguished at this image resolution. Areoles and FEVs not judged.
+
+Adding the specimen ID, the part observed, the image resolution and scale,
+and the close-ups the judgment was based on makes later comparison easier.
+This way of recording and checking automatic labels is a practical suggestion
+of this page.
+
+## Sources and figures
+
+Ellis, B., Daly, D. C., Hickey, L. J., Johnson, K. R., Mitchell, J. D., Wilf, P., & Wing, S. L. (2009). *Manual of Leaf Architecture*. Cornell University Press. [https://doi.org/10.1079/9781845935849.0000](https://doi.org/10.1079/9781845935849.0000).
+
+Page numbers in the text are **printed page numbers of the book**. In the PDF
+consulted, printed p. 47 is page 56 of the PDF. The main sections are: vein
+orders pp. 47–56, 1° vein arrangement pp. 57–60, 2° types pp. 64–72,
+intersecondary veins pp. 80–83, 3° arrangements pp. 84–88, and areoles and
+FEVs pp. 98–100.
+
+The figures are schematics drawn for this page from the definitions in the
+Manual. They are not reproductions or tracings of the original figures. They
+emphasize the relationships needed for judging and omit some fine veins and
+margin details.

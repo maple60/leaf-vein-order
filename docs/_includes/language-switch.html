@@ -1,0 +1,17 @@
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const offset = document.querySelector('meta[name="quarto:offset"]')?.content ?? "./";
+  const root = new URL(offset, window.location.href);
+  const page = window.location.pathname.slice(root.pathname.length);
+  const japanese = document.documentElement.lang === "ja";
+  const englishPage = japanese ? page.slice("ja/".length) : page;
+  const relativePage = englishPage || "index.html";
+  for (const link of document.querySelectorAll(".navbar .nav-link")) {
+    const language = { English: "en", 日本語: "ja" }[link.textContent.trim()];
+    if (!language) continue;
+    link.href = new URL((language === "ja" ? "ja/" : "") + relativePage, root);
+    link.lang = language;
+    link.hreflang = language;
+  }
+});
+</script>

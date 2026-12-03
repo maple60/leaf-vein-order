@@ -1,0 +1,216 @@
+---
+title: "Scanning protocol for cleared leaves (GT-X980)"
+date: 2026-11-20
+---
+
+## Purpose and approach
+
+Cleared and stained leaves are scanned in transmitted light on an EPSON GT-X980
+to keep original images for measuring the whole leaf and its major veins
+(1° to 3°). Whole-leaf images of every specimen come first. Close-up images
+of the minor veins (4° and higher) are added later if time allows.
+
+In a trial on 20 November 2026, the same specimen was scanned at 2400 dpi and
+at 3200 dpi. Comparing the same region at the same zoom, 3200 dpi made the
+major veins only slightly easier to tell apart, so 2400 dpi is the standard
+for whole leaves. This was a visual check of one specimen, not a test that
+the measurements agree between resolutions. Check on every specimen that the
+3° veins can be followed.
+
+## Standard settings for whole leaves
+
+| Item | Setting |
+|---|---|
+| Scanner | EPSON GT-X980 |
+| Software | EPSON Scan |
+| Mode | Professional Mode |
+| Scanning | Transmitted light (film) |
+| Document type | Film (with Film Area Guide) |
+| Film type | Positive Film |
+| Image type | 48-bit Color (16 bits per RGB channel) |
+| Resolution | **2400 dpi** |
+| Target size | Original, 100% zoom |
+| File format | **Plain TIFF (*.tif)**, one file per specimen |
+| TIFF byte order | Windows |
+| TIFF color/grayscale compression | None |
+| Embed ICC profile | On |
+
+Positive Film reads the transmitted image without negative inversion.
+Multi-TIFF bundles several pages, and PRINT Image Matching II (TIFF) carries
+print-oriented information, so plain TIFF is used for the original images.
+The TIFF compression setting for monochrome does not apply to color scans.
+
+An ICC profile tells software how to interpret the RGB values as colors.
+Embedding it does not enhance the veins. Color management at scan time and
+profile conversion in later software do change pixel values, however, so use
+the same color-space handling for every image you analyze.
+
+### Scanner corrections
+
+Turn these corrections off:
+
+- Unsharp Mask
+- Descreening
+- Color Restoration
+- Backlight Correction
+- Dust Removal
+- DIGITAL ICE Technology
+- Grain Reduction (when available)
+
+Record the exposure, histogram, tone correction, and color management
+settings as well, and keep them as similar as possible between specimens you
+will compare. Unchecking the corrections above does not necessarily turn off
+automatic exposure or color management. The exact exposure and color
+management values of the trial were not recorded, so check the settings
+before each session and keep a record, such as a screenshot.
+
+## Scanning and checks
+
+1. Check the glass and the outside of the specimen for dirt, and wipe it off
+   with ethanol if needed.
+2. Remove the white document mat from the lid for transmitted-light scanning.
+3. Lay the specimen flat so that the blade, apex, and petiole all fall inside
+   the scannable area.
+4. Following the screens below, check the settings, run a preview, select the
+   area, check the file settings, and scan.
+5. Open the saved image and check for a missing apex or margin, blur, clipped
+   highlights or shadows, and whether the 3° veins are visible. Do not judge
+   from the preview alone.
+6. Record which file belongs to which specimen ID, along with any bubbles,
+   damage, folds, dark stain patches, or debris.
+
+### 1. Check the settings and preview
+
+Before the preview, check the document type, Positive Film, 48-bit Color,
+2400 dpi, Original size at 100%, and that the image corrections are off.
+Then press **Preview**. The width and height of the document and target sizes
+change with the selection frame, so they need not match the numbers in the
+screenshot. The screenshots show the Japanese version of EPSON Scan.
+
+![EPSON Scan settings before the preview: 2400 dpi, 48-bit Color, Original size.](images/scanning-protocol/01_scan_settings.png){#fig-scan-settings width=382px}
+
+### 2. Select the area on the preview and press Scan
+
+On the **Normal** preview, draw a rectangular frame by hand that includes the
+whole blade, apex, and petiole and as little else as possible. Leave a small
+margin, and leave out large surrounding frames and unneeded background. A
+larger area means more pixels, a longer scan, and a larger file.
+
+When the area is right, press **Scan** in the EPSON Scan settings window.
+
+![Selection frame drawn by hand on the preview. The dotted rectangle is scanned.](images/scanning-protocol/02_preview_region.png){#fig-scan-preview width=600px}
+
+### 3. Check the file settings and scan
+
+In **File Save Settings**, check the folder, a file name that includes the
+specimen ID, and the start number. Check that the format is **TIFF (*.tif)**
+and that the details read "Byte order: Windows", "Color/grayscale
+compression: None", and "Embed ICC profile: ON". Change them under
+**Options** if needed.
+
+Pressing **OK** starts the scan. Scanning at 2400 dpi and 48-bit color takes
+a while, so wait until it finishes. The image is written to the folder chosen
+here. The screenshot uses **Pictures**, but choose the folder where you keep
+your specimen data.
+
+![File Save Settings. Check the folder, file name, TIFF format, and details, then press OK.](images/scanning-protocol/03_file_save_settings.png){#fig-scan-save width=458px}
+
+### Checking the image and the scale
+
+2400 dpi corresponds to about 0.01058 mm per pixel (10.58 µm per pixel). Use
+this to check that the scanner wrote the expected number of pixels. It is the
+sampling interval and does not guarantee the optical resolution. If needed,
+check the real size against a scale of known length.
+
+Keep the original image, and do channel selection, contrast adjustment, and
+thresholding in separate files or in the analysis. Converting a JPEG to TIFF
+does not bring back what JPEG compression discarded, so keep trial JPEG
+images apart from the TIFF originals.
+
+The screenshots on this page are stored as PNG files in
+`docs/images/scanning-protocol/` in the repository and referenced from the
+page by relative paths, so they are managed with the documentation. Keep the
+TIFF originals of the specimens elsewhere.
+
+## File names and scan records
+
+For example, name a whole-leaf image `SPECIMENID_whole_2400dpi.tif` and a
+rescan `SPECIMENID_whole_2400dpi_r02.tif`. Avoid overwriting files with the
+same name, and use an existing ID scheme if you have one.
+
+Record at least the specimen ID, file name, date, resolution, bit depth,
+transmitted or reflected light, exposure and color management settings, and
+any problems. When you change the scan settings, record why.
+
+## Leaf area for the analysis
+
+When measuring vein length on a whole-leaf image, use the blade area of the
+same image as the denominator. `Apply Otsu` shows a leaf candidate; remove
+the petiole and debris and correct the outline and holes by hand.
+`Confirm Leaf & Extract Veins` then computes the area and extracts the veins
+inside it. Keep the area measured before clearing as a separate record and do
+not combine it with the specimen's vein length without thought. Using the
+specimen area does not give a VLA of the fresh leaf corrected for shrinkage.
+For a local ROI, use the matching local area, not the whole-leaf area.
+
+## Close-ups of the minor veins (not settled)
+
+The following is an option to consider after the whole leaves are scanned.
+It is not part of the standard whole-leaf procedure.
+
+- Divide the blade of the same specimen into upper, middle, and lower thirds
+  along its length, and pick one region in each.
+- Avoid the 1° vein; use the area between the midrib and the margin. Record
+  the positions on the whole-leaf image.
+- **Rescan** each region **at 4800 dpi**. This is not the same as cropping
+  and enlarging the 2400 dpi image.
+- Try, for example, a 5 × 5 mm scan and a 2 × 3 mm (6 mm²) measuring area
+  inside it. These sizes are a trial, not fixed by the original method.
+- Including a 2° or 3° vein at the edge of the scan helps to judge vein
+  orders. Do not count the 2° vein length as minor.
+- Decide beforehand whether the minor VLA uses the whole measuring area or
+  excludes the area covered by 2° and other veins, and keep it the same for
+  every specimen.
+
+Scoffoni et al. (2011) imaged one region near the middle of each of the
+upper, middle, and lower parts (three regions of 1.5 or 6 mm² each) under a
+microscope with 5× or 10× objectives and averaged the minor vein
+measurements. Their published protocol also uses three rectangles of at
+least 1.5 mm² each and recommends including a 2° or 3° vein along the top
+edge of each image to judge orders. That method assumes microscope images and
+notes that scanned images lack resolution. Before using 4800 dpi scans for
+minor veins, check that the finest veins and free endings are not missed,
+ideally against microscope images of the same regions.
+
+The GT-X980's nominal optical resolution with the Film Area Guide is
+4800 dpi; 6400 dpi applies to the film holder. Even if 6400 dpi can be chosen
+with this setup, it may not add structural detail.
+
+## Draft text for Methods
+
+The following draft matches the adopted whole-leaf settings. Check it against
+the actual records, and do not describe steps that were not done. Add the
+clearing, staining, and mounting methods, the number of specimens, the
+sampling design, and how vein orders were judged and measured.
+
+> Whole-leaf images of cleared and stained leaves were acquired in transmitted light with a flatbed scanner (EPSON GT-X980) and EPSON Scan. In Professional Mode, the document type was set to "Film (with Film Area Guide)" and the film type to "Positive Film", and images were scanned at 2400 dpi in 48-bit color at original size. Unsharp mask, descreening, color restoration, backlight correction, dust removal, and DIGITAL ICE were not used, and images were saved as uncompressed TIFF files with an embedded ICC profile. Major veins were defined as 1° to 3° veins and minor veins as 4° and higher, and the whole-leaf images were used to measure the major veins.
+
+Close-ups of the minor veins are not part of the current Methods draft.
+
+## Basis and references
+
+The resolutions used in earlier studies are examples that depend on the
+equipment and specimens; they alone do not guarantee the resolving power
+here.
+
+| Source | Relevant method or specification |
+|---|---|
+| [Sack et al. (2012), Nature Communications](https://www.nature.com/articles/ncomms1835) | Whole leaves scanned at 600–1200 dpi to measure 1° to 3° vein traits; minor veins from microscope images. |
+| [Study of *Quercus ilex* (2014), Annals of Botany](https://pmc.ncbi.nlm.nih.gov/articles/PMC4111378/) | Cleared and stained leaves scanned at 1200 dpi; major vein density from 1° to 3° vein lengths. |
+| [Scoffoni et al. (2011), Plant Physiology](https://sites.lifesci.ucla.edu/eeb-sacklab/wp-content/uploads/sites/71/2016/03/ScoffoniRawlsMcKownCochardSack_2011_PlantPhys.pdf) | Major as 1° to 3° and minor as 4° and higher; minor veins measured in three regions. |
+| [Scoffoni and Sack, Quantifying leaf vein traits](https://prometheusprotocols.net/structure/anatomy-and-microscopy/anatomical-image-analysis/quantifying-leaf-vein-traits/) | Where to image, judging orders, and handling the area covered by veins. |
+| [GT-X980 User's Guide: scanning film (Japanese)](https://download4.epson.biz/sec_pubs/epson_gt-x980/useg/ja/html/sb_1.htm) | Document type, film type, bit depth, and other settings. |
+| [GT-X980 product page (Japanese)](https://www.epson.jp/products/scanner/gtx980/) | 6400 dpi with the film holder; 4800 dpi for reflective documents and the Film Area Guide. |
+| [International Color Consortium: profiles](https://www.color.org/profile/) | How embedded profiles define the color data. |
+
+Sources accessed on 20 November 2026.

@@ -28,7 +28,7 @@ toc-depth: 2
 
 ## 2. 1次・2次・3次脈を見分ける
 
-![1次脈、2次脈、3次脈の関係と、閉じた最小の網目の拡大模式図。](../figures/venation-guide/orders.svg){#fig-vein-orders width=900 fig-alt="左は中央の太い1次脈、葉縁へ向かう2次脈、その間を結ぶ3次脈。右は細脈に囲まれたareoleと、その内部で終わるFEV。"}
+![1次脈、2次脈、3次脈の関係と、閉じた最小の網目の拡大模式図。](../figures/venation-guide/ja/orders.svg){#fig-vein-orders width=900 fig-alt="左は中央の太い1次脈、葉縁へ向かう2次脈、その間を結ぶ3次脈。右は細脈に囲まれたareoleと、その内部で終わるFEV。"}
 
 | 次数 | 見分ける手掛かり | 注意点 |
 |---|---|---|
@@ -51,7 +51,7 @@ toc-depth: 2
 
 ## 3. 1次脈の配置を見る
 
-![羽状配置、放射状配置、先端へ収束する配置の比較。](../figures/venation-guide/primary-frameworks.svg){#fig-primary-frameworks width=900 fig-alt="羽状では1次脈が1本。actinodromousでは複数の1次脈が一点から放射し、acrodromousでは複数の1次脈が弓状に先端へ向かう。"}
+![羽状配置、放射状配置、先端へ収束する配置の比較。](../figures/venation-guide/ja/primary-frameworks.svg){#fig-primary-frameworks width=900 fig-alt="羽状では1次脈が1本。actinodromousでは複数の1次脈が一点から放射し、acrodromousでは複数の1次脈が弓状に先端へ向かう。"}
 
 | 配置 | 判定の要点 |
 |---|---|
@@ -67,7 +67,7 @@ toc-depth: 2
 
 **葉身中央部の主要な2次脈を、起点から葉縁方向へ追う**のが基本です。葉の先端部や基部だけで型を決めないようにします（原典 pp. 64–72）。
 
-![2次脈が葉縁に達する型、分岐する型、太いループを作る型、細くなって3次脈につながる型の比較。](../figures/venation-guide/secondary-frameworks.svg){#fig-secondary-frameworks width=1000 fig-alt="各パネルは葉の右半分の模式図。craspedodromousは葉縁に達し、semicraspedodromousは葉縁へ行く枝と上隣の2次脈へつながる枝に分かれる。brochidodromousは2次脈の太さのループを作り、eucamptodromousは細くなって3次脈を介してつながる。"}
+![2次脈が葉縁に達する型、分岐する型、太いループを作る型、細くなって3次脈につながる型の比較。](../figures/venation-guide/ja/secondary-frameworks.svg){#fig-secondary-frameworks width=1000 fig-alt="各パネルは葉の右半分の模式図。craspedodromousは葉縁に達し、semicraspedodromousは葉縁へ行く枝と上隣の2次脈へつながる枝に分かれる。brochidodromousは2次脈の太さのループを作り、eucamptodromousは細くなって3次脈を介してつながる。"}
 
 | 型 | 見分けるポイント |
 |---|---|
@@ -115,7 +115,7 @@ opposite / alternate は、単に「主脈上での付き方が対生か互生�
 | 4次と5次を分けられない | 「4次以上」「高次脈」など、区別できる範囲で記録する |
 | 画像の外へ脈が続く | 切断端を自然な終端として扱わず、全体画像に戻る |
 
-本リポジトリの[2点指定による次数の半自動追跡](vein_order_algorithms.qmd)で得られるラベルは、このような形態学的判定と照合しながら付けます。**画像の太さや連結性から得る経路が、Ellis et al. の次数とそのまま一致するとは限りません。** とくに複数の1次脈、間二次脈、ループ、画像の欠損を確認します。
+本リポジトリの[2点指定による次数の半自動追跡](methods/vein-tracing.qmd)で得られるラベルは、このような形態学的判定と照合しながら付けます。**画像の太さや連結性から得る経路が、Ellis et al. の次数とそのまま一致するとは限りません。** とくに複数の1次脈、間二次脈、ループ、画像の欠損を確認します。
 
 次は記録の書き方の例です。特定の種・標本の判定結果ではありません。
 

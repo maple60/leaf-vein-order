@@ -6,9 +6,9 @@
 [![Build standalone app (Windows/macOS/Linux)](https://github.com/maple60/leaf-vein-order/actions/workflows/release-standalone.yml/badge.svg)](https://github.com/maple60/leaf-vein-order/actions/workflows/release-standalone.yml)
 [![Build and deploy documentation (GitHub Pages)](https://github.com/maple60/leaf-vein-order/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/maple60/leaf-vein-order/actions/workflows/deploy-pages.yml)
 
-[**English README is here**](README.md)
+[English](README.md) | **日本語**
 
-**ドキュメント:** [https://maple60.github.io/leaf-vein-order/](https://maple60.github.io/leaf-vein-order/)
+**ドキュメント:** [日本語](https://maple60.github.io/leaf-vein-order/ja/) | [English](https://maple60.github.io/leaf-vein-order/)
 
 透明化した葉のスキャン画像から、**次数別の葉脈長と VLA (vein length per area)** を測る
 [**napari**](https://napari.org/stable/) プラグインです。
@@ -89,13 +89,16 @@ uv run leaf-vein-order
 6. **Leaf area & VLA**: 確定した葉身のマスクを使うか、外部で測った葉面積を入力します。
 7. **Export**: 出力先を選び、`Export Measurements` を押します。
 
+ガイドのメッセージは英語で始まります。日本語にするには、`Settings` セクションの一番上にある
+**Guide language** で **日本語** を選びます。選んだ言語は設定ファイルに保存されます。
+
 2次脈の脈幅を解像するため、1200 dpi 以上でのスキャンを推奨します。
 詳しくはドキュメントを参照してください。
 
-- [操作の流れ](https://maple60.github.io/leaf-vein-order/notebooks/workflow_overview.html): 操作の流れと、その裏で動く関数の流れ
-- [User guide (英語)](https://maple60.github.io/leaf-vein-order/notebooks/user_guide.html): 各ステップ、出力、再開、設定の詳細
-- [スキャン手順](https://maple60.github.io/leaf-vein-order/notebooks/scanning_protocol.html) と [葉脈の見分け方](https://maple60.github.io/leaf-vein-order/notebooks/leaf_venation_guide.html)
-- [アルゴリズム](https://maple60.github.io/leaf-vein-order/notebooks/vein_order_algorithms.html)
+- [使い方](https://maple60.github.io/leaf-vein-order/ja/user-guide.html): 各手順、出力、再開、設定の詳細
+- [スキャン手順](https://maple60.github.io/leaf-vein-order/ja/scanning-protocol.html) と [葉脈の見分け方](https://maple60.github.io/leaf-vein-order/ja/venation-guide.html)
+- [アルゴリズム](https://maple60.github.io/leaf-vein-order/ja/methods/vein-tracing.html): 葉脈 mask と2点指定による追跡
+- [コードの読み方](https://maple60.github.io/leaf-vein-order/ja/development/code-walkthrough.html): 各手順と、その裏で動く関数の流れ
 
 ## 引用
 

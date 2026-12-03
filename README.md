@@ -6,9 +6,9 @@
 [![Build standalone app (Windows/macOS/Linux)](https://github.com/maple60/leaf-vein-order/actions/workflows/release-standalone.yml/badge.svg)](https://github.com/maple60/leaf-vein-order/actions/workflows/release-standalone.yml)
 [![Build and deploy documentation (GitHub Pages)](https://github.com/maple60/leaf-vein-order/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/maple60/leaf-vein-order/actions/workflows/deploy-pages.yml)
 
-[**日本語のREADMEはこちら (Japanese README is here)**](README_ja.md)
+**English** | [日本語](README-ja.md)
 
-**Full documentation:** [https://maple60.github.io/leaf-vein-order/](https://maple60.github.io/leaf-vein-order/)
+**Documentation:** [English](https://maple60.github.io/leaf-vein-order/) | [日本語](https://maple60.github.io/leaf-vein-order/ja/)
 
 A [**napari**](https://napari.org/stable/) plugin for measuring **vein length and
 vein length per area (VLA) by vein order** from scans of cleared leaves.
@@ -92,13 +92,17 @@ seven numbered steps in the dock:
 6. **Leaf area & VLA**: use the confirmed leaf mask, or enter an external leaf area.
 7. **Export**: choose the output folder and press `Export Measurements`.
 
+The guide messages start in English. To switch them to Japanese, choose **日本語**
+in **Guide language** at the top of the `Settings` section; the choice is saved
+in the settings file.
+
 A scan at 1200 dpi or more is recommended so that 2° vein width is resolved.
 See the documentation for details:
 
-- [User guide (English)](https://maple60.github.io/leaf-vein-order/notebooks/user_guide.html): every step, outputs, resuming, and settings
-- [操作の流れ (Japanese)](https://maple60.github.io/leaf-vein-order/notebooks/workflow_overview.html): the workflow and the functions behind it
-- [Scanning protocol (Japanese)](https://maple60.github.io/leaf-vein-order/notebooks/scanning_protocol.html) and [how to judge vein orders (Japanese)](https://maple60.github.io/leaf-vein-order/notebooks/leaf_venation_guide.html)
-- [Algorithms (Japanese)](https://maple60.github.io/leaf-vein-order/notebooks/vein_order_algorithms.html)
+- [User guide](https://maple60.github.io/leaf-vein-order/user-guide.html): every step, outputs, resuming, and settings
+- [Scanning protocol](https://maple60.github.io/leaf-vein-order/scanning-protocol.html) and [telling veins apart](https://maple60.github.io/leaf-vein-order/venation-guide.html)
+- [Algorithms](https://maple60.github.io/leaf-vein-order/methods/vein-tracing.html): the vein mask and the two-click tracing
+- [Code walkthrough](https://maple60.github.io/leaf-vein-order/development/code-walkthrough.html): each step and the functions behind it
 
 ## Citation
 
