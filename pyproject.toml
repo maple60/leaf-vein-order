@@ -34,6 +34,9 @@ dev = [
     "pytest",
 ]
 
+[project.scripts]
+leaf-vein-order = "leaf_vein_order.__main__:main"
+
 [project.entry-points."napari.manifest"]
 leaf-vein-order = "leaf_vein_order:napari.yaml"
 

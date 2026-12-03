@@ -22,3 +22,7 @@ __pycache__/
 .pytest_tmp_*/
 .uv-cache*/
 .uv_cache_*/
+
+# PyInstaller
+/build/
+/dist/
