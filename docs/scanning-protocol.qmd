@@ -1,7 +1,6 @@
 ---
 title: "Scanning protocol for cleared leaves (GT-X980)"
 title-ja: "葉脈標本のスキャンプロトコル（GT-X980）"
-date: 2026-11-20
 ---
 
 :::: {.content-visible unless-profile="ja"}

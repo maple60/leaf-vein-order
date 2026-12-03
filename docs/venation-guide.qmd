@@ -1,8 +1,6 @@
 ---
 title: "Telling veins apart"
 title-ja: "葉脈の見分け方"
-subtitle: "A guide to vein orders and venation types based on Ellis et al. (2009)"
-subtitle-ja: "Ellis et al. (2009) に基づく、次数と脈系の観察ガイド"
 toc-depth: 2
 ---
 

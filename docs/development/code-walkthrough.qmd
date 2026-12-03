@@ -1,12 +1,6 @@
 ---
 title: "Code walkthrough"
 title-ja: "コードの読み方"
-subtitle: "How Leaf Vein Order behaves and how its functions connect"
-subtitle-ja: "Leaf Vein Order の挙動と関数の流れ"
-format:
-  html:
-    toc: true
-    toc-depth: 3
 ---
 
 :::: {.content-visible unless-profile="ja"}
