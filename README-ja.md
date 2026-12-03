@@ -15,6 +15,11 @@
 スケール校正から出力までのすべての工程を1つのドックウィジェットで行い、
 出力には再現や作業の再開に必要なパラメータと手修正の記録が残ります。
 
+![napari で動く Leaf Vein Order。透明化したコナラの葉で、1次脈（橙）と2次脈（青）をそれぞれ2点のクリックで追跡したところ](docs/images/user-guide/ja/06_vein_orders.png)
+
+<sub>標本 T0138（*Quercus serrata*）、国立科学博物館葉脈標本データベース（CC BY 4.0）。
+詳しくは [docs/images/sample](docs/images/sample/README.md) を参照してください。</sub>
+
 ## 主な機能
 
 - **スケール校正**: DPI、µm/px、mm/px、またはスケールバーに沿って引いた線から校正します。

@@ -15,6 +15,12 @@ vein length per area (VLA) by vein order** from scans of cleared leaves.
 Every step, from scale calibration to export, runs in one dock widget, and every
 export records the parameters and edits needed to reproduce or resume it.
 
+![Leaf Vein Order in napari: the 1° vein (orange) and 2° veins (blue) of a cleared Quercus serrata leaf, each traced from two clicks](docs/images/user-guide/en/06_vein_orders.png)
+
+<sub>Specimen T0138 (*Quercus serrata*) from the Cleared Leaf Database of the
+National Museum of Nature and Science, Japan (CC BY 4.0); see
+[docs/images/sample](docs/images/sample/README.md).</sub>
+
 ## Key Features
 
 - **Scale calibration** from DPI, µm/px, mm/px, or a line drawn along a scale bar,

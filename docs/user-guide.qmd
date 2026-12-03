@@ -10,6 +10,10 @@ For installation, see the [README](https://github.com/maple60/leaf-vein-order#in
 For how each step maps onto the code, see the
 [code walkthrough](development/code-walkthrough.qmd).
 
+The screenshots on this page show specimen T0138 (*Quercus serrata*) from the
+[Cleared Leaf Database of the National Museum of Nature and Science](https://www.kahaku.go.jp/research/db/geology-paleontology/cleared_leaf/)
+(Yabe 2026; CC BY 4.0), scanned at about 400 dpi.
+
 ## Opening the widget
 
 With the standalone app or the `leaf-vein-order` command, the widget opens
@@ -68,9 +72,13 @@ fits within 40% of the image width, otherwise 5, 2, 1 mm, or 500, 200, 100 µm)
 so the calibration can be checked against the ruler by eye. The bar layer is
 for display only and is updated, not duplicated, when the scale changes.
 
+![A line drawn along the ruler (cyan, right) with `Scale bar` selected and a length of 100 mm, just before `Apply Scale`.](images/user-guide/en/01_scale_line.png)
+
 For a polygon, the crop uses its bounding rectangle as a canvas and fills the
 area outside the polygon with white. `Add ROI` hides the original image and
 ROI outline so that the resulting canvas is visible.
+
+![One rectangle around the leaf that leaves out the label, the ruler, and the notes. The magenta 10 mm bar at the lower left checks the scale.](images/user-guide/en/02_roi.png)
 The fill value is independent of display contrast and saved as
 `processing.roi.white_value` for reproducible resuming. Older polygon exports
 without that value use the default white from the original image; saved masks
@@ -98,6 +106,8 @@ and keeps the darker class without an additional background-detection veto.
 If exclusion is off, the full ROI is proposed and
 must still be reviewed; its area is not automatically the whole-leaf area.
 
+![The `leaf_mask` proposed by `Apply Otsu` (cyan). The petiole is still included; erase it before confirming.](images/user-guide/en/03_leaf_mask.png)
+
 Click `Confirm Leaf & Extract Veins` to freeze that region, calculate its area
 (px² × mm/px squared), and run a second Otsu inside it. Colored (yellow) pixels
 in `vein_mask` are vein. The minority intensity class sets `Invert` automatically;
@@ -105,6 +115,8 @@ in `vein_mask` are vein. The minority intensity class sets `Invert` automaticall
 mask is hidden to make vein editing easier; select and show it to edit again.
 After leaf edits, reconfirm before thresholding or export. Re-extraction asks
 before replacing the vein mask and removing its order labels and manual edits.
+
+![After `Confirm Leaf & Extract Veins`: the `vein_mask` (yellow) over the smoothed image, and the controls of `4. Vein mask`.](images/user-guide/en/04_vein_mask.png)
 
 `Mask threshold` is a brightness value in the smoothed image's original intensity
 units, not a normalized 0–255 value. An unsigned 8-bit image stores 2⁸ = 256
@@ -156,6 +168,8 @@ Purple label 4 means Uncertain, not a confirmed fourth-order vein.
    manual correction and 3° annotation. Press `Paint / Edit Orders` to leave
    point marking and return to the brush, even when keeping the same paint order.
 
+![Previewing the 1° vein: the red brackets mark the two clicked points, and the cyan candidate has not changed any labels yet.](images/user-guide/en/05_trace_preview.png)
+
 After two points, the marker layer switches to `Move Camera` so dragging pans
 the view. To reposition an endpoint, choose `Select Points` in napari's layer
 controls. Red corner brackets and a 12-pixel central cross mark each endpoint,
@@ -167,6 +181,8 @@ Shapes layer draws the markers; endpoint coordinates remain in the Points layer.
 Extra points from rapid clicks
 are discarded, keeping the first pair. `Mark Start & End` clears the pair to
 start over; confirmation clears it and enables adding the next pair.
+
+![After confirming the 1° vein (orange) and nine 2° veins (blue). The remaining veins are still Uncertain (purple), to be painted as 3° or left out.](images/user-guide/en/06_vein_orders.png)
 
 The width-preferring shortest path follows the vein-mask skeleton. Tracing 2°
 protects existing 1° labels and blocks long shortcuts along the primary.
@@ -219,6 +235,8 @@ Branch diameter is in `mean-diameter-mm`, `median-diameter-mm`, and
 not per-order averages. `Next Leaf / Reset Analysis` removes the current image
 and its workflow layers from the viewer after confirmation. Export first if
 needed; original files and saved results remain on disk.
+
+![`7. Export` after a successful export. The guide now suggests `Next Leaf / Reset Analysis`.](images/user-guide/en/07_export.png)
 For 1° only, length follows one path with step cost length / diameter²,
 excluding side branches (skeleton spurs). The base/apex recorded by automatic
 order assignment are used when available. Otherwise, endpoints are estimated
@@ -311,6 +329,10 @@ Order Labels` the painting step stays open.
 インストールは [README](https://github.com/maple60/leaf-vein-order/blob/main/README-ja.md#インストール) を参照してください。
 各手順がコードのどこに対応するかは、[コードの読み方](development/code-walkthrough.qmd) にまとめています。
 
+このページのスクリーンショットには、[国立科学博物館葉脈標本データベース](https://www.kahaku.go.jp/research/db/geology-paleontology/cleared_leaf/)
+（矢部 2026、CC BY 4.0）の標本 T0138（*Quercus serrata*、コナラ）の画像を使っています。
+解像度はおよそ 400 dpi です。
+
 ## widget を開く
 
 スタンドアロン版や `leaf-vein-order` コマンドで起動すると、widget は右側に開いた状態で
@@ -369,8 +391,12 @@ widget を開いた状態で、napari の通常の方法で画像を開きます
 目で確かめるためのものです。このバーのレイヤーは表示専用で、スケールを変えると新しく
 増やさずに更新します。
 
+![`Scale bar` を選び、長さを 100 mm として、定規に沿って線（右の水色）を引いたところ。この後 `Apply Scale` を押します。](images/user-guide/ja/01_scale_line.png)
+
 多角形の場合、切り抜きはその外接長方形を画面とし、多角形の外側を白で塗ります。
 `Add ROI` は元画像と ROI の輪郭を隠し、できた画像が見えるようにします。
+
+![ラベル、定規、書き込みを除いて、葉を長方形で1つ囲んだところ。左下のマゼンタの 10 mm のバーで校正を確かめます。](images/user-guide/ja/02_roi.png)
 塗る値は表示のコントラストに関係なく決まり、再開時に再現できるよう
 `processing.roi.white_value` に保存します。この値がない古い多角形の Export では、
 元画像の既定の白を使います。保存したマスクと次数ラベルはそのまま保たれます。
@@ -394,6 +420,8 @@ widget を開いた状態で、napari の通常の方法で画像を開きます
 暗い側を残します。除外がオフのときは ROI 全体が提案されるので、やはり確認が必要です。
 その面積は、そのまま葉全体の面積にはなりません。
 
+![`Apply Otsu` が提案した `leaf_mask`（水色）。まだ葉柄を含んでいるので、確定の前に消します。](images/user-guide/ja/03_leaf_mask.png)
+
 `Confirm Leaf & Extract Veins` を押すと、その領域を固定して面積（px² × (mm/px)²）を
 計算し、その内側で2回目の Otsu をかけます。`vein_mask` の色の付いた（黄色の）画素が
 葉脈です。少ない側の明るさの組に合わせて `Invert` が自動で決まり、その後は `Invert` と
@@ -401,6 +429,8 @@ widget を開いた状態で、napari の通常の方法で画像を開きます
 やすいように隠します。もう一度編集するときは、選択して表示します。葉身を編集した後は、
 閾値の変更や Export の前に再確定します。再抽出の前には、葉脈マスクを置き換え、その
 次数ラベルと手での修正が消えることを確認します。
+
+![`Confirm Leaf & Extract Veins` の後。平滑化した画像の上の `vein_mask`（黄色）と、`4. Vein mask` の操作欄。](images/user-guide/ja/04_vein_mask.png)
 
 `Mask threshold` は、平滑化した画像の元の明るさの単位での値で、0〜255 に正規化した値では
 ありません。符号なし 8 bit の画像は 2⁸ = 256 段階（0〜255）、符号なし 16 bit の画像は
@@ -446,6 +476,8 @@ dock は、`3. Leaf mask`（葉身の確定と葉脈の抽出）と `4. Vein mas
    `Paint as` を使う。点の指定をやめてブラシに戻るには、同じ次数のまま塗るときでも
    `Paint / Edit Orders` を押す。
 
+![1次脈のプレビュー。赤い括弧がクリックした2点で、水色の候補はまだ次数ラベルを変えていません。](images/user-guide/ja/05_trace_preview.png)
+
 2点を置くと、点のレイヤーは `Move Camera` に切り替わり、ドラッグで表示を動かせます。
 端点を動かすときは、napari のレイヤー操作欄で `Select Points` を選びます。各端点は、赤い
 四隅の括弧と、中央の 12 px の十字で示し、見やすいように暗い縁取りを付けています。
@@ -455,6 +487,8 @@ dock は、`3. Leaf mask`（葉身の確定と葉脈の抽出）と `4. Vein mas
 座標は Points レイヤーで管理します。
 続けてクリックして増えた点は捨て、最初の2点を残します。`Mark Start & End` で2点を
 消して最初からやり直せます。確定すると2点は消え、次の2点を追加できる状態になります。
+
+![1次脈（橙）と9本の2次脈（青）を確定した後。残りの葉脈は Uncertain（紫）のままで、3° として塗るか、計測から外します。](images/user-guide/ja/06_vein_orders.png)
 
 太い脈を優先する最短経路は、葉脈マスクの骨格に沿って進みます。2° の追跡では既存の 1° の
 ラベルを保護し、1次脈に沿った長い近道を防ぎます。
@@ -502,6 +536,8 @@ Export ごとに `日時_画像名/` のサブフォルダを作ります。同�
 `Next Leaf / Reset Analysis` は、確認の後に現在の画像と作業用のレイヤーを viewer から
 外します。必要なら先に Export してください。元のファイルと保存した結果はディスクに
 残ります。
+
+![Export に成功した後の `7. Export`。ガイドは次に `Next Leaf / Reset Analysis` を勧めています。](images/user-guide/ja/07_export.png)
 1° だけは、長さを1歩のコストが 長さ / 直径² の1本の経路で測り、横枝（骨格のひげ）を
 含めません。自動の次数振り分けで記録した基部と先端があればそれを使います。なければ、
 最も強く連結した成分で、長さ × 直径² で重み付けした距離の探索を2回行って端点を
