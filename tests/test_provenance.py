@@ -41,3 +41,12 @@ def test_write_metadata_is_plain_yaml(tmp_path):
     assert loaded["where"] == str(tmp_path)
     assert "exported_at" in loaded
     assert loaded["software"]["numpy"] == software_versions()["numpy"]
+
+
+def test_exports_record_the_installed_package_version():
+    import leaf_vein_order
+
+    # The version comes from the git tag (setuptools-scm), so it is never the
+    # "unknown" fallback in an installed checkout.
+    assert leaf_vein_order.__version__ != "unknown"
+    assert software_versions()["leaf-vein-order"] == leaf_vein_order.__version__

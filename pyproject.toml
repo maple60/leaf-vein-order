@@ -1,10 +1,12 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=77", "setuptools-scm>=8", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "leaf-vein-order"
-version = "0.1.0"
+# Set from the git tag by setuptools-scm: v0.1.0 gives 0.1.0, and later
+# commits give a development version such as 0.1.1.dev4+gcdbc368.
+dynamic = ["version"]
 description = "napari workflow tools for leaf vein image processing"
 readme = "README.md"
 license = "BSD-3-Clause"
@@ -48,6 +50,16 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 leaf_vein_order = ["napari.yaml", "assets/*.png"]
+
+[tool.setuptools_scm]
+
+# Rebuild the editable install when the commit or tags change, so the
+# version recorded in each export follows the checked-out code.
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { git = { commit = true, tags = true } },
+]
 
 [tool.pytest.ini_options]
 addopts = ["-p", "no:napari"]

@@ -18,6 +18,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Full history and tags, from which setuptools-scm sets the version.
+          fetch-depth: 0
 
       - name: Install system dependencies (Linux)
         if: startsWith(matrix.os, 'ubuntu')

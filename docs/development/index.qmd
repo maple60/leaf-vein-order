@@ -73,6 +73,33 @@ The `primary_position_index` used by the existing algorithm is a path-array
 index, not cumulative physical distance. Names and comments must preserve that
 distinction when the algorithm is edited.
 
+## Versions and releases
+
+The version is not written in the code; setuptools-scm sets it from the git
+tag when the package is installed or built. The commit tagged `v0.1.0` is
+`0.1.0`, and later commits get a development version such as
+`0.1.1.dev4+gcdbc368` (four commits after the tag, at commit `cdbc368`;
+`.dYYYYMMDD` is added when there are uncommitted changes). Every export records
+this version in `*_metadata.yaml`, so results can be traced to the exact code.
+`uv sync` and `uv run` reinstall the package when the commit or tags change.
+
+Push work to `main` as usual; only a tag makes a release. To release:
+
+1. Set `version` in `CITATION.cff` to the new version and commit it.
+2. Tag that commit and push the tag:
+
+```powershell
+git tag -a v0.2.0 -m "v0.2.0"
+```
+
+```powershell
+git push origin v0.2.0
+```
+
+Use semantic versioning: raise the patch number (0.1.1) for fixes only, the
+minor number (0.2.0) for new features, and, after 1.0, the major number for
+changes that break existing exports or settings.
+
 ## Standalone builds
 
 `.github/workflows/release-standalone.yml` builds the app with PyInstaller
@@ -194,6 +221,34 @@ snapshot を使います。再開時は、`ResumeWorkflow` がレイヤー・操
 `node_ids` はグラフのノード番号です。既存のアルゴリズムが使う
 `primary_position_index` は経路の配列の添字で、累積の物理距離ではありません。
 アルゴリズムを編集するときは、名前とコメントでこの区別を保ってください。
+
+## バージョンとリリース
+
+バージョンはコードに書きません。パッケージをインストールやビルドするときに、
+setuptools-scm が git のタグから決めます。`v0.1.0` のタグを付けたコミットは `0.1.0` で、
+その後のコミットは `0.1.1.dev4+gcdbc368` のような開発版になります（タグから4コミット後の、
+コミット `cdbc368` という意味です。コミットしていない変更があると `.dYYYYMMDD` が付きます）。
+Export のたびにこのバージョンを `*_metadata.yaml` に記録するので、結果をどのコードで
+出したかを正確にたどれます。`uv sync` と `uv run` は、コミットやタグが変わると
+パッケージを入れ直します。
+
+作業はふだんどおり `main` に push します。リリースになるのはタグを付けたときだけです。
+リリースの手順は次のとおりです。
+
+1. `CITATION.cff` の `version` を新しいバージョンにしてコミットします。
+2. そのコミットにタグを付けて push します。
+
+```powershell
+git tag -a v0.2.0 -m "v0.2.0"
+```
+
+```powershell
+git push origin v0.2.0
+```
+
+番号はセマンティックバージョニングに従います。修正だけならパッチ番号（0.1.1）、
+機能を足したらマイナー番号（0.2.0）を上げます。1.0 以降は、既存の Export や設定と
+互換性がなくなる変更でメジャー番号を上げます。
 
 ## スタンドアロン版のビルド
 

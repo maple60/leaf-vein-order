@@ -30,6 +30,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Full history and tags, from which setuptools-scm sets the version.
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v7.1.0

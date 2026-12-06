@@ -805,7 +805,6 @@ wheels = [
 
 [[package]]
 name = "leaf-vein-order"
-version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "napari" },
