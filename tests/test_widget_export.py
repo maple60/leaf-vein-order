@@ -1,6 +1,7 @@
 """Widget integration tests: export."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from widget_helpers import (
@@ -213,7 +214,16 @@ def test_export_metadata_records_actual_processing(widget_flow, tmp_path):
     assert "defaults_in_effect" in meta["settings"]
     assert "napari" in meta["software"]
 
+    assert meta["vein_distance"]["target"].startswith("measured skeleton")
+    distances = pd.read_csv(result.vein_distance_csv)
+    assert set(distances["region"]) == {"margin", "lamina"}
+    assert len(distances) == 10
+    points = pd.read_csv(result.margin_distance_csv)
+    assert points["distance_primary_mm"].notna().all()
+
     prefix = result.metadata_yaml.name.removesuffix("_metadata.yaml")
+    assert result.vein_distance_csv.name in meta["files"]
+    assert result.margin_distance_csv.name in meta["files"]
     assert result.vein_mask_npy.name == f"{prefix}_vein_mask.npy"
     np.testing.assert_array_equal(np.load(result.vein_mask_npy), edited)
     for name in meta["files"]:

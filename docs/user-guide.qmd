@@ -226,8 +226,10 @@ In `7. Export`, click `Export Measurements` to measure the current labels and
 write them to the output folder, which defaults to `output/` under the folder
 napari was started from (`Change...` picks another one). The files are a
 measurements CSV with total length and VLA (mm mm⁻²) for 1°, 2°, 3°, 1°+2°, and
-major (1°–3°), the order labels as `.npy`, a QC overlay PNG, and a skeleton
-branch table. Combined rows are the sum of the per-order skeleton lengths.
+major (1°–3°), the order labels as `.npy`, a QC overlay PNG, a skeleton
+branch table, and two tables of distances to major veins (see
+[Distance to major veins](#distance-to-major-veins)). Combined rows are the
+sum of the per-order skeleton lengths.
 Each export creates its own `timestamp_image-name/` subfolder. Repeated exports
 in the same second get a numbered suffix rather than replacing existing files.
 Branch diameter is in `mean-diameter-mm`, `median-diameter-mm`, and
@@ -254,6 +256,38 @@ takes about 30 s.
 The display scale bar stays above layers added later, `vein_mask` is drawn in
 yellow at 50% opacity, and `order_labels` at 60% opacity so the veins beneath
 stay visible.
+
+## Distance to major veins
+
+When the leaf mask is confirmed, export also measures how far the leaf margin
+and the lamina lie from the major veins, for example to test how far the
+major-vein network reaches toward the margin.
+
+- **Target**: the measured skeleton (centreline) of each order, the same
+  pixels whose length gives the vein length; the 1° target is therefore the
+  single base-apex path. Distances are to the centreline, not to the vein edge,
+  so they include half the vein width.
+- **Distance**: straight-line (Euclidean) distance, in px and mm. It is not
+  constrained to the lamina and may cross a sinus in deeply lobed leaves.
+- **Orders**: 1°, 2°, and 3° on their own, and 1°+2° and major (1°–3°)
+  combined, where each point takes the nearest vein of any included order.
+- **Margin**: the outline of the confirmed leaf mask with holes filled (the
+  0.5-level contour, half a pixel outside the edge pixels), sampled every 1 px
+  along its length.
+- **Lamina**: confirmed leaf-mask pixels without an order label. Minor veins,
+  which are not labelled, count as lamina; holes do not.
+
+`*_vein_distance.csv` has one row per order and region (`margin` or `lamina`)
+with the number of points, mean, SD, minimum, 10th, 25th, 50th, 75th and 90th
+percentiles, and maximum. `*_margin_distance_points.csv` lists every margin
+point in outline order (`contour_id`, `point_index`, `row`, `col`) with its
+distance to each order. No points are removed: points where a vein reaches
+the margin (near zero), near the petiole, or along the ROI edge are all kept,
+so filter them afterwards. `on_roi_edge` marks outline that follows the ROI
+border rather than the leaf. When the 1° base is known, each outline starts at
+the point nearest the base, `arc_length` runs along the outline from there,
+and `base_distance` is the straight-line distance to the base. An order with
+no labels gets blank distances.
 
 ## Path tracing (hidden)
 
@@ -288,8 +322,9 @@ and SHA-256, calibration, leaf area (confirmed mask pixel count, digest,
 ROI scope, and mm²; or manual value and unit), the
 parameters actually applied (ROI bounds, Gaussian sigma, Otsu and final
 threshold, invert, every Clean Vein Mask run), whether the mask was edited by hand
-after the last automatic step, label pixel counts, number of traced paths, the
-settings defaults in effect, and software versions. The vein mask itself is
+after the last automatic step, label pixel counts, the definition of the distances to
+major veins, number of traced paths, the settings defaults in effect, and
+software versions. The vein mask itself is
 saved as `*_vein_mask.npy` so hand edits are preserved. The confirmed leaf
 region is saved as `*_leaf_mask.npy` with the label results. Whole-image path
 exports require an explicit external area rather than an ROI mask denominator.
@@ -527,7 +562,8 @@ dock は、`3. Leaf mask`（葉身の確定と葉脈の抽出）と `4. Vein mas
 `7. Export` で `Export Measurements` を押すと、現在のラベルを計測して出力フォルダに書き
 出します。既定は napari を起動したフォルダの下の `output/` で、`Change...` で別の場所を
 選べます。出力は、1°、2°、3°、1°+2°、major（1°〜3°）の総延長と VLA（mm mm⁻²）を含む
-計測 CSV、次数ラベルの `.npy`、QC 用の重ね合わせ PNG、骨格の枝の表です。合算の行は、
+計測 CSV、次数ラベルの `.npy`、QC 用の重ね合わせ PNG、骨格の枝の表、主要脈までの距離の
+2つの表（[主要脈までの距離](#distance-to-major-veins)）です。合算の行は、
 次数ごとの骨格長の和です。
 Export ごとに `日時_画像名/` のサブフォルダを作ります。同じ秒に続けて Export すると、
 既存のファイルを置き換えずに番号を付けます。
@@ -553,6 +589,34 @@ Export はバックグラウンドで動くので、その間も napari を使�
 
 表示用のスケールバーは後から追加したレイヤーより上に表示し、`vein_mask` は黄色の
 不透明度 50%、`order_labels` は不透明度 60% で描いて、下の葉脈が見えるようにしています。
+
+## 主要脈までの距離 {anchor="distance-to-major-veins"}
+
+葉身マスクを確定していれば、Export は葉縁と葉肉が主要脈からどれだけ離れているかも
+測ります。たとえば、主要脈のネットワークが葉縁までどこまで届いているかを調べるのに
+使えます。
+
+- **測る相手**: 各次数の計測した骨格（中心線）です。葉脈長を測った画素と同じなので、
+  1° は基部から先端までの1本の経路になります。脈の縁ではなく中心線までの距離なので、
+  脈幅の半分を含みます。
+- **距離**: 直線距離（ユークリッド距離）で、px と mm で出します。葉身の中に限らないので、
+  切れ込みの深い葉では湾入部を横切ることがあります。
+- **次数**: 1°、2°、3° を単独で、1°+2° と major（1°〜3°）を合算で測ります。合算では、
+  含まれるどの次数でも最も近い脈までの距離をとります。
+- **葉縁**: 確定した葉身マスクの穴を埋めた輪郭（0.5 の等値線で、縁の画素の半画素外側）を、
+  輪郭に沿って 1 px ごとにとった点です。
+- **葉肉**: 確定した葉身マスクのうち、次数ラベルの付いていない画素です。ラベルを付けない
+  細脈は葉肉に含め、穴は含めません。
+
+`*_vein_distance.csv` には、次数と領域（`margin` または `lamina`）ごとに1行で、点の数、
+平均、SD、最小、10・25・50・75・90 パーセンタイル、最大を出します。
+`*_margin_distance_points.csv` には、葉縁のすべての点を輪郭の順に（`contour_id`、
+`point_index`、`row`、`col`）、各次数までの距離とともに出します。点は除いていません。
+脈が葉縁に届く所（距離がほぼ 0）、葉柄の近く、ROI の端に沿う所もすべて残すので、
+後から絞り込んでください。`on_roi_edge` は、葉ではなく ROI の境界に沿う輪郭を示します。
+1° の基部が分かっているときは、各輪郭を基部に最も近い点から始め、`arc_length` はそこから
+輪郭に沿った長さ、`base_distance` は基部までの直線距離です。ラベルの無い次数の距離は
+空欄になります。
 
 ## パスによる計測（非表示）
 
@@ -584,7 +648,8 @@ Export のたびに、結果の隣に `<日時>_<画像>_metadata.yaml` を書�
 葉面積（確定したマスクの画素数、ダイジェスト、ROI の範囲、mm²、または手入力の値と単位）、
 実際に使ったパラメータ（ROI の範囲、Gaussian sigma、Otsu と最終の閾値、invert、すべての
 Clean Vein Mask の実行）、最後の自動処理の後にマスクを手で直したか、ラベルの画素数、
-なぞったパスの本数、そのときの設定の既定値、ソフトウェアのバージョンです。手での修正を
+主要脈までの距離の定義、なぞったパスの本数、そのときの設定の既定値、ソフトウェアの
+バージョンです。手での修正を
 残すため、葉脈マスクそのものも `*_vein_mask.npy` として保存します。確定した葉身の領域は、
 ラベルの結果と一緒に `*_leaf_mask.npy` として保存します。画像全体のパス計測の Export では、
 ROI のマスクを分母にせず、外部の面積を明示的に指定する必要があります。

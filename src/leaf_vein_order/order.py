@@ -132,6 +132,7 @@ def measure_order_labels(
     leaf_area_mm2: float | None = None,
     primary_endpoints_rc: tuple[tuple[float, float], tuple[float, float]] | None = None,
     measured_skeleton: np.ndarray | None = None,
+    order_skeletons: dict[int, np.ndarray] | None = None,
 ) -> list[dict[str, Any]]:
     """Measure skeleton length and VLA for each order-label class.
 
@@ -140,7 +141,8 @@ def measure_order_labels(
     An explicit ``leaf_area_mm2`` takes precedence for the mm-based VLA.
     Primary length uses one width-preferring path between marked or inferred
     endpoints; other orders retain all branches. If supplied, the zero-filled
-    ``measured_skeleton`` array receives the skeleton pixels used for QC.
+    ``measured_skeleton`` array receives the skeleton pixels used for QC, and
+    an ``order_skeletons`` dict receives each single order's skeleton.
     """
     labels = _as_2d_array(order_labels, "order_labels")
     if pixel_size_mm is not None:
@@ -165,6 +167,8 @@ def measure_order_labels(
             )
             if measured_skeleton is not None:
                 measured_skeleton[skeleton > 0] = 1
+            if order_skeletons is not None:
+                order_skeletons[values[0]] = skeleton
             single_lengths[values[0]] = (
                 float(length_px),
                 int(np.count_nonzero(skeleton)),

@@ -34,6 +34,11 @@ from ..order import (
 from ..paths import ExportedPathFiles, export_vein_paths, measure_vein_paths
 from ..provenance import array_digest, source_file_info, write_metadata
 from ..skeleton import create_skeleton_helpers
+from ..vein_distance import (
+    DISTANCE_METHOD,
+    DISTANCE_SUMMARY_COLUMNS,
+    measure_vein_distances,
+)
 from .controls import WorkflowControls, parse_number_input
 from .layers import (
     ORDER_UNCERTAIN_LABEL,
@@ -52,6 +57,8 @@ class MeasurementExport:
     paths: ExportedPathFiles | None = None
     vein_mask_npy: Path | None = None
     leaf_mask_npy: Path | None = None
+    vein_distance_csv: Path | None = None
+    margin_distance_csv: Path | None = None
     metadata_yaml: Path | None = None
     # (level, text) notifications to show on the main thread.
     messages: list[tuple[str, str]] = field(default_factory=list)
@@ -121,9 +128,18 @@ def run_export_job(
         )
         result.messages.append(("info", f"Exported {result.paths.measurements_csv.name}"))
 
+    distance_record = None
     if job.labels is not None:
-        result.labels = _write_label_results(job, report)
+        order_skeletons: dict[int, np.ndarray] = {}
+        result.labels = _write_label_results(job, report, order_skeletons)
         result.messages.append(("info", f"Exported {result.labels.measurements_csv.name}"))
+        if job.labels.leaf_mask is not None:
+            report(0.88, "Measuring distances to major veins")
+            distance_record = _write_vein_distances(job, order_skeletons, result)
+        else:
+            result.messages.append(
+                ("info", "Skipped distances to major veins: no confirmed leaf mask.")
+            )
         if job.labels.vein_mask is not None:
             report(0.93, "Saving the vein mask")
             result.vein_mask_npy = job.target / f"{job.prefix}_vein_mask.npy"
@@ -138,6 +154,8 @@ def run_export_job(
     source = source_file_info(job.source_path) or {"path": None, "sha256": None}
     source.update(record.pop("source_layer", {}))
     record = {"image_name": record.pop("image_name"), "source_image": source, **record}
+    if distance_record is not None:
+        record["vein_distance"] = distance_record
     record["files"] = _file_names(result)
     result.metadata_yaml = write_metadata(job.target / f"{job.prefix}_metadata.yaml", record)
 
@@ -146,7 +164,38 @@ def run_export_job(
     return result
 
 
-def _write_label_results(job: ExportJob, report) -> ExportedOrderPaths:
+def _write_vein_distances(
+    job: ExportJob,
+    order_skeletons: dict[int, np.ndarray],
+    result: MeasurementExport,
+) -> dict[str, Any]:
+    """Write margin/lamina distances to the measured 1°–3° skeletons."""
+    snapshot = job.labels
+    endpoints = snapshot.primary_endpoints_rc
+    base_rc = tuple(float(value) for value in endpoints[0]) if endpoints else None
+    distances = measure_vein_distances(
+        snapshot.leaf_mask,
+        snapshot.labels,
+        order_skeletons,
+        pixel_size_mm=snapshot.mm_per_pixel,
+        image_name=snapshot.image_name,
+        base_rc=base_rc,
+    )
+    result.vein_distance_csv = job.target / f"{job.prefix}_vein_distance.csv"
+    pd.DataFrame(distances.summary, columns=DISTANCE_SUMMARY_COLUMNS).to_csv(
+        result.vein_distance_csv, index=False
+    )
+    result.margin_distance_csv = job.target / f"{job.prefix}_margin_distance_points.csv"
+    distances.margin_points.to_csv(result.margin_distance_csv, index=False, float_format="%.6g")
+    result.messages.append(("info", f"Exported {result.vein_distance_csv.name}"))
+    return {**DISTANCE_METHOD, "base_rc": list(base_rc) if base_rc else None}
+
+
+def _write_label_results(
+    job: ExportJob,
+    report,
+    order_skeletons: dict[int, np.ndarray] | None = None,
+) -> ExportedOrderPaths:
     snapshot = job.labels
     labels = snapshot.labels
     report(0.05, "Measuring vein length per order")
@@ -162,6 +211,7 @@ def _write_label_results(job: ExportJob, report) -> ExportedOrderPaths:
         label_layer_name=snapshot.layer_name,
         primary_endpoints_rc=snapshot.primary_endpoints_rc,
         measured_skeleton=measured_skeleton,
+        order_skeletons=order_skeletons,
         leaf_area_mm2=(
             job.leaf_area_mm2
             if job.metadata["leaf_area"].get("source") != "leaf_mask" else None
@@ -209,6 +259,9 @@ def _file_names(result: MeasurementExport) -> list[str]:
         files.append(result.vein_mask_npy.name)
     if result.leaf_mask_npy is not None:
         files.append(result.leaf_mask_npy.name)
+    for path in (result.vein_distance_csv, result.margin_distance_csv):
+        if path is not None:
+            files.append(path.name)
     return files
 
 
