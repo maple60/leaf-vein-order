@@ -34,8 +34,9 @@ The dock shows seven numbered steps, one open at a time:
 4. **Vein mask**: adjust the vein threshold, paint/erase, and optionally
    `Clean Vein Mask`.
 5. **Paint vein orders**: `Create Order Labels`, select 1° or 2° in `Trace as`,
-   mark two endpoints, preview, then confirm each vein. Use `Paint as` for
-   manual corrections and 3° annotation.
+   mark two endpoints, preview, then confirm each vein. Then place the 3°
+   sample boxes and paint 3° inside them with `Paint as`, which also serves
+   for manual corrections.
 6. **Leaf area & VLA**: use the confirmed ROI mask, or select an external area.
 7. **Export**: choose the output folder and press `Export Measurements`.
 
@@ -214,6 +215,62 @@ measurement. Current primary measurement assumes one primary vein.
 This interaction follows the skeleton-guided live-wire example in
 [Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3) of @buhler2015.
 
+## 3° sample boxes {anchor="tertiary-sample-boxes"}
+
+3° veins are measured in square sample boxes rather than over the whole leaf,
+following the protocol of Scoffoni and Sack
+([Quantifying leaf vein traits](https://prometheusprotocols.net/structure/anatomy-and-microscopy/anatomical-image-analysis/quantifying-leaf-vein-traits/)).
+Trace every 1° and 2° vein on the whole leaf first, then:
+
+1. In `5. Paint vein orders` > `3° sample boxes`, choose the box `Size` (side
+   length in mm) and the number of `Boxes`, and press `Place 3° Boxes`. A
+   scale is required, since the size is in mm.
+2. Click the centre of each box. The protocol places one box each in the
+   bottom, middle, and top thirds of the leaf, on one side of the midrib,
+   between the midrib and the margin, and spanning at least two 2° veins.
+   Extra clicks beyond the number of boxes are discarded. To move a box,
+   choose `Select Points` and drag its centre; to remove one, select it and
+   delete it.
+3. Choose `3° tertiary` in `Paint as` and paint the 3° veins inside the boxes.
+   Only pixels inside a box count, so 3° painted outside is ignored. On
+   screen, the inner edge of the yellow frame is the box boundary: pixels
+   inside it count, and the frame itself lies outside. Paint 3° veins that
+   cross the boundary a little beyond the frame, so their centreline reaches
+   the edge.
+
+All boxes of a leaf share one size, and keeping the same size for every leaf
+keeps the sampled area equal. The protocol reports boxes of 10–300 mm² chosen
+for the leaf size; the choices are 5, 10, and 15 mm (25, 100, and 225 mm²).
+The default size (10 mm) and number (3) can be changed in the settings file
+(`tertiary_boxes.size_mm` and `tertiary_boxes.count`); a size from the file
+that is not among the choices is added to them.
+
+For each box, export measures:
+
+- **Area** `A_box`: confirmed leaf-mask pixels inside the box. Parts of the
+  box beyond the margin or over holes are not counted, so a box near the
+  narrow apex keeps its size; `leaf_fraction` gives the share of the box
+  inside the leaf.
+- **Lengths** `L1_box`, `L2_box`, `L3_box`: the measured whole-leaf 1°, 2°,
+  and 3° skeletons clipped to the box. 2° veins are not painted again in the
+  box. A vein crossing the box edge loses about one pixel there.
+- **3° VLA**: uncorrected `L3_box / A_box`, and corrected
+  `(L2_box + L3_box) / A_box − VLA2`, where `VLA2` is the whole-leaf 2° VLA.
+  The protocol recommends the corrected value, because the simple ratio
+  depends on how much 2° vein falls in the box.
+
+`*_tertiary_boxes.csv` has one row per box with its centre (`center_row`,
+`center_col`, in ROI pixels), size, area, lengths, and both 3° VLA values.
+With boxes, the 3° row of the measurements CSV gives the mean corrected 3° VLA
+over the boxes, and the major row gives VLA1 + VLA2 + VLA3; their length and
+pixel columns are blank, because whole-ROI 3° lengths mean nothing once 3° is
+painted only in boxes. `vla_source` says where each row's VLA comes from:
+`roi` (length / area of the ROI) or `tertiary_boxes (n=…)`. Without boxes,
+every row is measured over the whole ROI as before. The QC image outlines the
+boxes in yellow, and the boxes are saved in the metadata and restored by
+`Load Export / Resume`. Export warns when fewer boxes than chosen are placed,
+when a box lies outside the leaf, or when a box has no 3° painted.
+
 ## Leaf area, VLA, and export
 
 In `6. Leaf area & VLA`, confirmation selects `Confirmed leaf mask (current ROI)`.
@@ -227,9 +284,10 @@ write them to the output folder, which defaults to `output/` under the folder
 napari was started from (`Change...` picks another one). The files are a
 measurements CSV with total length and VLA (mm mm⁻²) for 1°, 2°, 3°, 1°+2°, and
 major (1°–3°), the order labels as `.npy`, a QC overlay PNG, a skeleton
-branch table, and two tables of distances to major veins (see
-[Distance to major veins](#distance-to-major-veins)). Combined rows are the
-sum of the per-order skeleton lengths.
+branch table, two tables of distances to major veins (see
+[Distance to major veins](#distance-to-major-veins)), and, with 3° sample boxes,
+`*_tertiary_boxes.csv` (see [3° sample boxes](#tertiary-sample-boxes)).
+Combined rows are the sum of the per-order skeleton lengths.
 Each export creates its own `timestamp_image-name/` subfolder. Repeated exports
 in the same second get a numbered suffix rather than replacing existing files.
 Branch diameter is in `mean-diameter-mm`, `median-diameter-mm`, and
@@ -326,7 +384,7 @@ ROI scope, and mm²; or manual value and unit), the
 parameters actually applied (ROI bounds, Gaussian sigma, Otsu and final
 threshold, invert, every Clean Vein Mask run), whether the mask was edited by hand
 after the last automatic step, label pixel counts, the definition of the distances to
-major veins, number of traced paths, the settings defaults in effect, and
+major veins, the 3° sample boxes, number of traced paths, the settings defaults in effect, and
 software versions. The vein mask itself is
 saved as `*_vein_mask.npy` so hand edits are preserved. The confirmed leaf
 region is saved as `*_leaf_mask.npy` with the label results. Whole-image path
@@ -335,7 +393,8 @@ exports require an explicit external area rather than an ROI mask denominator.
 ## Settings
 
 Default values (calibration method and DPI, display bar length, Gaussian sigma,
-invert threshold, cleanup sizes, leaf-area unit, output folder) come from a YAML
+invert threshold, cleanup sizes, 3° box size and number, leaf-area unit, output
+folder) come from a YAML
 file read when the widget opens. The repository ships
 `leaf_vein_order.example.yaml` with the recommended values. When napari is
 started from the repository folder and `leaf_vein_order.yaml` does not exist,
@@ -395,8 +454,8 @@ dock には番号付きの7つの手順が並び、一度に1つだけ開きま�
    `Confirm Leaf & Extract Veins` を押す。
 4. **Vein mask**：葉脈の閾値を調整し、塗り・消しで直す。必要なら `Clean Vein Mask`。
 5. **Paint vein orders**：`Create Order Labels` の後、`Trace as` で 1° か 2° を選び、
-   2つの端点を指定してプレビューし、1本ずつ確定する。手での修正と 3° の塗り分けには
-   `Paint as` を使う。
+   2つの端点を指定してプレビューし、1本ずつ確定する。その後、3° の標本矩形を置き、
+   その中だけ `Paint as` で 3° を塗る。手での修正にも `Paint as` を使う。
 6. **Leaf area & VLA**：確定した ROI のマスクを使うか、外部の面積を選ぶ。
 7. **Export**：出力フォルダを選び、`Export Measurements` を押す。
 
@@ -555,6 +614,52 @@ dock は、`3. Leaf mask`（葉身の確定と葉脈の抽出）と `4. Vein mas
 この操作は、@buhler2015 の [Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4677892/#fig3)
 にある、骨格に沿った live-wire の例に倣っています。
 
+## 3° の標本矩形 {anchor="tertiary-sample-boxes"}
+
+3° の葉脈は葉全体ではなく、正方形の標本矩形の中で測ります。Scoffoni と Sack の
+プロトコル（[Quantifying leaf vein traits](https://prometheusprotocols.net/structure/anatomy-and-microscopy/anatomical-image-analysis/quantifying-leaf-vein-traits/)）に従った方法です。
+先に葉全体で 1° と 2° をすべて追跡してから、次のようにします。
+
+1. `5. Paint vein orders` の `3° sample boxes` で、矩形の `Size`（一辺の mm）と数
+   （`Boxes`）を選び、`Place 3° Boxes` を押します。大きさが mm なので、スケールの
+   校正が必要です。
+2. 各矩形の中心をクリックします。プロトコルでは、葉の下部・中央部・上部に1つずつ、
+   主脈の片側で、主脈と葉縁の間に、2次脈を2本以上またぐように置きます。数を超えた
+   クリックは捨てます。矩形を動かすには `Select Points` で中心をドラッグし、除くには
+   選んで削除します。
+3. `Paint as` で `3° tertiary` を選び、矩形の中の 3° を塗ります。数えるのは矩形の中の
+   画素だけなので、外に塗った 3° は計算に入りません。画面では、黄色の枠の内縁が矩形の
+   境界です。その内側の画素を数え、枠の帯そのものは矩形の外にあります。境界をまたぐ
+   3° は、中心線が縁まで届くよう、枠の外まで少し延ばして塗ってください。
+
+1枚の葉の矩形はすべて同じ大きさで、どの葉でも同じ大きさにすると、調べる面積が
+揃います。プロトコルには葉の大きさに応じて 10〜300 mm² の矩形を使ったとあります。
+選べる大きさは 5、10、15 mm（25、100、225 mm²）です。既定の大きさ（10 mm）と数（3）は、
+設定ファイルの `tertiary_boxes.size_mm` と `tertiary_boxes.count` で変えられます。
+設定ファイルの大きさが選択肢に無ければ、選択肢に加えます。
+
+Export は、矩形ごとに次の値を測ります。
+
+- **面積** `A_box`：矩形の中にある、確定した葉身マスクの画素です。葉縁の外や穴に
+  かかる部分は数えないので、先端の細い部分でも矩形の大きさを変えずに置けます。
+  `leaf_fraction` は矩形のうち葉の中にある割合です。
+- **長さ** `L1_box`、`L2_box`、`L3_box`：葉全体で測った 1°、2°、3° の骨格を矩形で
+  切り取った長さです。矩形の中で 2° を塗り直す必要はありません。矩形の縁をまたぐ脈は、
+  そこで約1画素短くなります。
+- **3° の VLA**：補正なしの `L3_box / A_box` と、補正した
+  `(L2_box + L3_box) / A_box − VLA2` です。`VLA2` は葉全体の 2° の VLA です。単純な比は
+  矩形に入った 2° の量に左右されるので、プロトコルは補正した値を勧めています。
+
+`*_tertiary_boxes.csv` には、矩形ごとに1行で、中心（`center_row`、`center_col`、ROI の
+画素座標）、大きさ、面積、長さ、2つの 3° VLA を出します。矩形を置いたときは、計測 CSV の
+3° の行は矩形の補正 3° VLA の平均、major の行は VLA1 + VLA2 + VLA3 になります。3° を矩形の
+中だけに塗ると ROI 全体の 3° の長さは意味をなさないので、この2行の長さと画素数の列は
+空欄にします。`vla_source` は各行の VLA の出どころで、`roi`（ROI 全体の長さ / 面積）か
+`tertiary_boxes (n=…)` です。矩形を置かなければ、これまでどおりすべての行を ROI 全体で
+測ります。QC 画像には矩形を黄色の枠で描きます。矩形は metadata に保存し、
+`Load Export / Resume` で戻します。選んだ数より少ない矩形しか置いていないとき、葉の外に
+ある矩形、3° を塗っていない矩形があるときは、Export が警告します。
+
 ## 葉面積、VLA、Export
 
 `6. Leaf area & VLA` では、確定時に `Confirmed leaf mask (current ROI)` が選ばれます。
@@ -566,7 +671,8 @@ dock は、`3. Leaf mask`（葉身の確定と葉脈の抽出）と `4. Vein mas
 出します。既定は napari を起動したフォルダの下の `output/` で、`Change...` で別の場所を
 選べます。出力は、1°、2°、3°、1°+2°、major（1°〜3°）の総延長と VLA（mm mm⁻²）を含む
 計測 CSV、次数ラベルの `.npy`、QC 用の重ね合わせ PNG、骨格の枝の表、主要脈までの距離の
-2つの表（[主要脈までの距離](#distance-to-major-veins)）です。合算の行は、
+2つの表（[主要脈までの距離](#distance-to-major-veins)）、3° の標本矩形を置いたときは
+`*_tertiary_boxes.csv`（[3° の標本矩形](#tertiary-sample-boxes)）です。合算の行は、
 次数ごとの骨格長の和です。
 Export ごとに `日時_画像名/` のサブフォルダを作ります。同じ秒に続けて Export すると、
 既存のファイルを置き換えずに番号を付けます。
@@ -652,7 +758,7 @@ Export のたびに、結果の隣に `<日時>_<画像>_metadata.yaml` を書�
 葉面積（確定したマスクの画素数、ダイジェスト、ROI の範囲、mm²、または手入力の値と単位）、
 実際に使ったパラメータ（ROI の範囲、Gaussian sigma、Otsu と最終の閾値、invert、すべての
 Clean Vein Mask の実行）、最後の自動処理の後にマスクを手で直したか、ラベルの画素数、
-主要脈までの距離の定義、なぞったパスの本数、そのときの設定の既定値、ソフトウェアの
+主要脈までの距離の定義、3° の標本矩形、なぞったパスの本数、そのときの設定の既定値、ソフトウェアの
 バージョンです。手での修正を
 残すため、葉脈マスクそのものも `*_vein_mask.npy` として保存します。確定した葉身の領域は、
 ラベルの結果と一緒に `*_leaf_mask.npy` として保存します。画像全体のパス計測の Export では、
@@ -661,7 +767,7 @@ ROI のマスクを分母にせず、外部の面積を明示的に指定する�
 ## 設定 {anchor="settings"}
 
 既定値（校正の方法と DPI、表示用バーの長さ、Gaussian sigma、閾値の向き、整形の大きさ、
-葉面積の単位、出力フォルダ）は、widget を開いたときに読む YAML ファイルから来ます。
+3° の矩形の大きさと数、葉面積の単位、出力フォルダ）は、widget を開いたときに読む YAML ファイルから来ます。
 リポジトリには推奨値を書いた `leaf_vein_order.example.yaml` が入っています。リポジトリの
 フォルダで napari を起動し、`leaf_vein_order.yaml` がなければ、example から作ります。
 値を変えるときはこのコピーを編集します（git の管理外なので、自分の値が更新とぶつかる

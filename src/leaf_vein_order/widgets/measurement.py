@@ -34,6 +34,13 @@ from ..order import (
 from ..paths import ExportedPathFiles, export_vein_paths, measure_vein_paths
 from ..provenance import array_digest, source_file_info, write_metadata
 from ..skeleton import create_skeleton_helpers
+from ..tertiary_boxes import (
+    TERTIARY_BOX_COLUMNS,
+    TERTIARY_BOX_METHOD,
+    apply_tertiary_boxes,
+    box_bounds,
+    measure_tertiary_boxes,
+)
 from ..vein_distance import (
     DISTANCE_METHOD,
     DISTANCE_SUMMARY_COLUMNS,
@@ -59,6 +66,7 @@ class MeasurementExport:
     leaf_mask_npy: Path | None = None
     vein_distance_csv: Path | None = None
     margin_distance_csv: Path | None = None
+    tertiary_boxes_csv: Path | None = None
     metadata_yaml: Path | None = None
     # (level, text) notifications to show on the main thread.
     messages: list[tuple[str, str]] = field(default_factory=list)
@@ -80,6 +88,8 @@ class LabelsSnapshot:
     layer_name: str
     leaf_mask: np.ndarray | None = None
     primary_endpoints_rc: tuple[tuple[float, float], tuple[float, float]] | None = None
+    # 3° の標本矩形 {"size_mm", "count", "centres_rc"}。置いていなければ None。
+    tertiary_boxes: dict[str, Any] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     uncertain_pixels: int = 0
     unlabeled_vein_pixels: int = 0
@@ -131,7 +141,7 @@ def run_export_job(
     distance_record = None
     if job.labels is not None:
         order_skeletons: dict[int, np.ndarray] = {}
-        result.labels = _write_label_results(job, report, order_skeletons)
+        result.labels = _write_label_results(job, report, order_skeletons, result)
         result.messages.append(("info", f"Exported {result.labels.measurements_csv.name}"))
         if job.labels.leaf_mask is not None:
             report(0.88, "Measuring distances to major veins")
@@ -156,6 +166,8 @@ def run_export_job(
     record = {"image_name": record.pop("image_name"), "source_image": source, **record}
     if distance_record is not None:
         record["vein_distance"] = distance_record
+    if job.labels is not None and job.labels.tertiary_boxes is not None:
+        record["tertiary_boxes"] = {**job.labels.tertiary_boxes, **TERTIARY_BOX_METHOD}
     record["files"] = _file_names(result)
     result.metadata_yaml = write_metadata(job.target / f"{job.prefix}_metadata.yaml", record)
 
@@ -169,7 +181,7 @@ def _write_vein_distances(
     order_skeletons: dict[int, np.ndarray],
     result: MeasurementExport,
 ) -> dict[str, Any]:
-    """Write margin/lamina distances to the measured 1°–3° skeletons."""
+    """Write margin/lamina distances to the measured 1° and 2° skeletons."""
     snapshot = job.labels
     endpoints = snapshot.primary_endpoints_rc
     base_rc = tuple(float(value) for value in endpoints[0]) if endpoints else None
@@ -191,11 +203,56 @@ def _write_vein_distances(
     return {**DISTANCE_METHOD, "base_rc": list(base_rc) if base_rc else None}
 
 
+def measure_box_rows(
+    snapshot: LabelsSnapshot,
+    rows: list[dict[str, Any]],
+    order_skeletons: dict[int, np.ndarray],
+    messages: list[tuple[str, str]],
+) -> list[dict[str, Any]]:
+    """Measure the snapshot's 3° sample boxes; empty when none are placed."""
+    boxes = snapshot.tertiary_boxes
+    if not boxes:
+        return []
+    if snapshot.mm_per_pixel is None:
+        messages.append(("warning", "3° boxes need a scale (mm); they were skipped."))
+        return []
+    vla2 = next(row for row in rows if row["label_name"] == "secondary")["vla_mm_per_mm2"]
+    box_rows = measure_tertiary_boxes(
+        boxes["centres_rc"],
+        boxes["size_mm"],
+        snapshot.mm_per_pixel,
+        order_skeletons,
+        snapshot.leaf_mask,
+        snapshot.labels.shape,
+        vla2,
+        image_name=snapshot.image_name,
+    )
+    if len(box_rows) < boxes["count"]:
+        messages.append((
+            "warning",
+            f"Only {len(box_rows)} of {boxes['count']} 3° boxes are placed.",
+        ))
+    for row in box_rows:
+        if row["leaf_area_px"] == 0:
+            messages.append(("warning", f"3° box {row['box_id']} lies outside the leaf."))
+        elif row["tertiary_length_px"] == 0:
+            messages.append(("warning", f"3° box {row['box_id']} has no 3° veins painted."))
+    if vla2 is None:
+        messages.append((
+            "warning",
+            "Corrected 3° VLA needs the leaf area for 2° VLA; it was left empty.",
+        ))
+    return box_rows
+
+
 def _write_label_results(
     job: ExportJob,
     report,
     order_skeletons: dict[int, np.ndarray] | None = None,
+    result: MeasurementExport | None = None,
 ) -> ExportedOrderPaths:
+    if order_skeletons is None:
+        order_skeletons = {}
     snapshot = job.labels
     labels = snapshot.labels
     report(0.05, "Measuring vein length per order")
@@ -218,6 +275,20 @@ def _write_label_results(
         ),
     )
 
+    messages = result.messages if result is not None else []
+    box_rows = measure_box_rows(snapshot, rows, order_skeletons, messages)
+    rows = apply_tertiary_boxes(rows, box_rows)
+    boxes = []
+    if box_rows:
+        size_px = snapshot.tertiary_boxes["size_mm"] / snapshot.mm_per_pixel
+        boxes = [box_bounds((row["center_row"], row["center_col"]), size_px) for row in box_rows]
+        if result is not None:
+            result.tertiary_boxes_csv = job.target / f"{job.prefix}_tertiary_boxes.csv"
+            job.target.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame(box_rows, columns=TERTIARY_BOX_COLUMNS).to_csv(
+                result.tertiary_boxes_csv, index=False
+            )
+
     vein = labels > 0
     report(0.45, "Building the branch table")
     if np.any(vein):
@@ -231,7 +302,7 @@ def _write_label_results(
         branch_table = pd.DataFrame()
 
     report(0.8, "Drawing the QC image")
-    overlay = make_qc_overlay(snapshot.base_image, vein, measured_skeleton, labels)
+    overlay = make_qc_overlay(snapshot.base_image, vein, measured_skeleton, labels, boxes)
     report(0.86, "Writing files")
     return export_order_results(
         job.target,
@@ -259,7 +330,7 @@ def _file_names(result: MeasurementExport) -> list[str]:
         files.append(result.vein_mask_npy.name)
     if result.leaf_mask_npy is not None:
         files.append(result.leaf_mask_npy.name)
-    for path in (result.vein_distance_csv, result.margin_distance_csv):
+    for path in (result.vein_distance_csv, result.margin_distance_csv, result.tertiary_boxes_csv):
         if path is not None:
             files.append(path.name)
     return files
@@ -285,6 +356,8 @@ class MeasurementWorkflow:
         self.vein_paths = vein_paths
         # 設定ファイルの情報をメタデータに残すため、widget 側から差し込む。
         self.settings = None
+        # 3° の標本矩形（TertiaryBoxWorkflow）。widget 側から差し込む。
+        self.boxes = None
         # 既存コードから診断値を読むための記録。出力本体には使わない。
         self._last_snapshot: LabelsSnapshot | None = None
 
@@ -339,7 +412,8 @@ class MeasurementWorkflow:
             snapshot = self._labels_snapshot(order_layer)
             self._last_snapshot = snapshot
             use_mask = self.controls.leaf_area_source_combo.currentData() == "leaf_mask"
-            return measure_order_labels(
+            order_skeletons: dict[int, np.ndarray] = {}
+            rows = measure_order_labels(
                 snapshot.labels,
                 leaf_mask=snapshot.leaf_mask if use_mask else None,
                 pixel_size_mm=snapshot.mm_per_pixel,
@@ -347,7 +421,10 @@ class MeasurementWorkflow:
                 label_layer_name=snapshot.layer_name,
                 leaf_area_mm2=None if use_mask else self.leaf_area_mm2(),
                 primary_endpoints_rc=snapshot.primary_endpoints_rc,
+                order_skeletons=order_skeletons,
             )
+            box_rows = measure_box_rows(snapshot, rows, order_skeletons, [])
+            return apply_tertiary_boxes(rows, box_rows)
         except ValueError as exc:
             self.controls.warn(str(exc))
             return None
@@ -565,6 +642,7 @@ class MeasurementWorkflow:
             layer_name=order_layer.name,
             leaf_mask=leaf_mask,
             primary_endpoints_rc=endpoints,
+            tertiary_boxes=self.boxes.record(order_layer) if self.boxes is not None else None,
             metadata=label_record,
             uncertain_pixels=validation.label_pixel_counts.get(ORDER_UNCERTAIN_LABEL, 0),
             unlabeled_vein_pixels=validation.unlabeled_vein_pixels,

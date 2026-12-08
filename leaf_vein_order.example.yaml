@@ -51,3 +51,11 @@ auto_order:
   assign_tertiary: true
   # Smallest 3° gauge in mm. null: chosen from the leaf (Otsu on vein gauges).
   tertiary_min_gauge_mm: null
+
+tertiary_boxes:
+  # 3° veins are painted only inside square sample boxes of this side length.
+  # The Scoffoni & Sack protocol used boxes of 10-300 mm2 spanning at least two
+  # 2° veins; one fixed size keeps the sampled area equal between leaves.
+  size_mm: 10
+  # Boxes per leaf: one each in the bottom, middle, and top thirds.
+  count: 3

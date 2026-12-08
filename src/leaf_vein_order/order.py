@@ -45,6 +45,8 @@ ORDER_LABEL_HEX = {
 }
 # QC 画像で骨格（長さを測った中心線）を描く色。
 QC_SKELETON_RGB = (1.0, 1.0, 1.0)
+# QC 画像で 3° の標本矩形を描く色（Okabe-Ito の yellow）。
+QC_BOX_RGB = (0.94, 0.89, 0.26)
 
 MEASUREMENT_COLUMNS = [
     "image_name",
@@ -60,6 +62,9 @@ MEASUREMENT_COLUMNS = [
     "leaf_area_mm2",
     "leaf_area_source",
     "vla_mm_per_mm2",
+    # roi: length / area of the whole ROI. 3° sample boxes replace the 3° and
+    # major rows; see tertiary_boxes.apply_tertiary_boxes.
+    "vla_source",
 ]
 
 
@@ -249,8 +254,13 @@ def make_qc_overlay(
     vein_mask: np.ndarray,
     skeleton: np.ndarray,
     order_labels: np.ndarray,
+    boxes: Sequence[tuple[int, int, int, int]] = (),
 ) -> np.ndarray:
-    """Create an RGB overlay for export-time QC."""
+    """Create an RGB overlay for export-time QC.
+
+    ``boxes`` are 3° sample boxes as ``(row_start, row_stop, col_start,
+    col_stop)``; their outlines are drawn just outside each box.
+    """
     labels = _as_2d_array(order_labels, "order_labels")
     mask = _as_2d_array(vein_mask, "vein_mask") > 0
     skeleton_mask = _as_2d_array(skeleton, "skeleton") > 0
@@ -267,6 +277,20 @@ def make_qc_overlay(
 
     # 骨格は白で描き、どの次数の色とも区別できるようにする。
     rgb[skeleton_mask] = np.array(QC_SKELETON_RGB)
+    height, width = labels.shape
+    thickness = max(2, round(max(height, width) / 500))
+    for row_start, row_stop, col_start, col_stop in boxes:
+        # 枠は矩形の外側に描き、数える画素（矩形の内側）を隠さない。
+        ring = np.zeros(labels.shape, dtype=bool)
+        ring[
+            max(row_start - thickness, 0):max(min(row_stop + thickness, height), 0),
+            max(col_start - thickness, 0):max(min(col_stop + thickness, width), 0),
+        ] = True
+        ring[
+            max(row_start, 0):max(min(row_stop, height), 0),
+            max(col_start, 0):max(min(col_stop, width), 0),
+        ] = False
+        rgb[ring] = np.array(QC_BOX_RGB)
     return np.clip(rgb * 255, 0, 255).astype(np.uint8)
 
 

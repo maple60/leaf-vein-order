@@ -30,9 +30,10 @@ National Museum of Nature and Science, Japan (CC BY 4.0); see
   and confirm; the second, inside the confirmed blade, extracts the veins.
 - **Semi-automatic vein orders**: click the base and tip of a 1° or 2° vein, preview
   the width-preferring path along the vein skeleton, and confirm to paint it.
-  3° veins and corrections are painted by hand.
+  3° veins are painted by hand inside fixed-size square sample boxes (mm),
+  following the Scoffoni & Sack protocol, and corrections anywhere.
 - **Per-order export**: total length and VLA (mm mm⁻²) for 1°, 2°, 3°, 1°+2°, and
-  1°–3°, with order labels, masks, a QC image, a skeleton branch table, and
+  1°–3° (3° VLA from the sample boxes, with the protocol's 2° correction), with order labels, masks, a QC image, a skeleton branch table, and
   processing metadata (source checksum, calibration, thresholds, edits, versions).
 - **Distance to major veins**: straight-line distance from the leaf margin and
   from the lamina to the measured 1° and 2° centrelines, as summary

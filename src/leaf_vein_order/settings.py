@@ -65,6 +65,10 @@ DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
         "assign_tertiary": True,
         "tertiary_min_gauge_mm": None,
     },
+    "tertiary_boxes": {
+        "size_mm": 10.0,
+        "count": 3,
+    },
 }
 
 DEFAULT_SETTINGS_YAML = """\
@@ -121,6 +125,14 @@ auto_order:
   assign_tertiary: true
   # Smallest 3° gauge in mm. null: chosen from the leaf (Otsu on vein gauges).
   tertiary_min_gauge_mm: null
+
+tertiary_boxes:
+  # 3° veins are painted only inside square sample boxes of this side length.
+  # The Scoffoni & Sack protocol used boxes of 10-300 mm2 spanning at least two
+  # 2° veins; one fixed size keeps the sampled area equal between leaves.
+  size_mm: 10
+  # Boxes per leaf: one each in the bottom, middle, and top thirds.
+  count: 3
 """
 
 
@@ -292,6 +304,10 @@ def _validate(section: str, key: str, value: Any) -> Any:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
             raise ValueError("must be null or a number greater than zero.")
         return float(value)
+    if section == "tertiary_boxes" and key == "count":
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 10:
+            raise ValueError("must be an integer from 1 to 10.")
+        return value
     if section == "measurement" and key == "output_dir":
         if not isinstance(value, str) or not value.strip():
             raise ValueError("must be a non-empty folder path.")

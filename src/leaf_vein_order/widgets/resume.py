@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from .mask import MaskWorkflow
     from .order_labels import OrderLabelsWorkflow
     from .roi import RoiWorkflow
+    from .tertiary_boxes import TertiaryBoxWorkflow
 
 
 class ResumeWorkflow:
@@ -45,7 +46,7 @@ class ResumeWorkflow:
     def __init__(
         self, *, layers: WorkflowLayers, controls: WorkflowControls,
         roi: RoiWorkflow, mask: MaskWorkflow, orders: OrderLabelsWorkflow,
-        auto_order: AutoOrderWorkflow,
+        auto_order: AutoOrderWorkflow, boxes: TertiaryBoxWorkflow | None = None,
     ):
         self.layers = layers
         self.controls = controls
@@ -53,6 +54,7 @@ class ResumeWorkflow:
         self.mask = mask
         self.orders = orders
         self.auto_order = auto_order
+        self.boxes = boxes
 
     def restore(self, saved: SavedAnalysis) -> Labels:
         """Build layers first, then restore controls and the normal painting view."""
@@ -78,6 +80,9 @@ class ResumeWorkflow:
                 self.controls.smooth_trace_checkbox.setChecked(
                     traces[-1].get("width_smoothing", {}).get("enabled", True)
                 )
+            boxes = saved.record.get("tertiary_boxes")
+            if boxes and self.boxes is not None:
+                self.boxes.restore(order, boxes["centres_rc"], boxes["size_mm"], boxes["count"])
             self._restore_processing_controls(smoothed, saved.sigma, processing)
             self._restore_measurement_controls(saved)
             self.orders.show_for_painting(order)

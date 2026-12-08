@@ -24,6 +24,7 @@ from .progress import ProgressReporter
 from .roi import RoiWorkflow
 from .resume import ResumeWorkflow
 from .settings import SettingsWorkflow
+from .tertiary_boxes import TertiaryBoxWorkflow
 from .vein_paths import VeinPathsWorkflow
 
 
@@ -54,10 +55,12 @@ class CropWidget(QWidget):
         self._vein_paths_workflow = VeinPathsWorkflow(self._layers, self._controls)
         self._auto_order_workflow = AutoOrderWorkflow(self._layers, self._controls)
         self._endpoint_trace_workflow = EndpointTraceWorkflow(self._layers, self._controls)
+        self._tertiary_box_workflow = TertiaryBoxWorkflow(self._layers, self._controls)
         self._resume_workflow = ResumeWorkflow(
             layers=self._layers, controls=self._controls,
             roi=self._roi_workflow, mask=self._mask_workflow,
             orders=self._order_labels_workflow, auto_order=self._auto_order_workflow,
+            boxes=self._tertiary_box_workflow,
         )
         self._auto_order_worker = None
         self._export_worker = None
@@ -69,6 +72,7 @@ class CropWidget(QWidget):
         )
 
         self._measurement_workflow.settings = self._settings_workflow
+        self._measurement_workflow.boxes = self._tertiary_box_workflow
 
         # 既存利用コードが同じ属性名でQt controlへアクセスできるよう明示的に公開する。
         self.status_label = self._controls.status_label
@@ -101,6 +105,9 @@ class CropWidget(QWidget):
         self.preview_trace_button = self._controls.preview_trace_button
         self.confirm_trace_button = self._controls.confirm_trace_button
         self.undo_trace_button = self._controls.undo_trace_button
+        self.place_boxes_button = self._controls.place_boxes_button
+        self.box_size_combo = self._controls.box_size_combo
+        self.box_count_spinbox = self._controls.box_count_spinbox
         self.leaf_area_input = self._controls.leaf_area_input
         self.leaf_area_unit_combo = self._controls.leaf_area_unit_combo
         self.output_dir_input = self._controls.output_dir_input
@@ -226,6 +233,9 @@ class CropWidget(QWidget):
         self.undo_trace_button.clicked.connect(self._endpoint_trace_workflow.undo)
         self.trace_order_combo.currentIndexChanged.connect(self._endpoint_trace_workflow.order_changed)
         self._controls.smooth_trace_checkbox.toggled.connect(self._endpoint_trace_workflow.order_changed)
+        self.place_boxes_button.clicked.connect(self.place_tertiary_boxes)
+        self.box_size_combo.currentIndexChanged.connect(self._tertiary_box_workflow.options_changed)
+        self.box_count_spinbox.valueChanged.connect(self._tertiary_box_workflow.options_changed)
         self.change_output_dir_button.clicked.connect(self.choose_output_dir)
         self.export_button.clicked.connect(
             lambda *_: self.export_measurements(background=True)
@@ -399,6 +409,10 @@ class CropWidget(QWidget):
         if workflow.seeds is not None and self._layers.is_present(workflow.seeds):
             workflow.seeds.visible = False
         self._order_labels_workflow.show_for_painting(order)
+
+    def place_tertiary_boxes(self, *_):
+        """Create or select the 3° sample-box centres of the active order labels."""
+        return self._tertiary_box_workflow.place()
 
     def measure_veins(self):
         """Return per-order vein length and VLA rows without exporting."""

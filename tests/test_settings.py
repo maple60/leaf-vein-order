@@ -149,6 +149,17 @@ def test_tertiary_gauge_setting_accepts_null_or_positive(tmp_path):
     assert any("tertiary_min_gauge_mm" in warning for warning in loaded.warnings)
 
 
+def test_tertiary_box_settings_are_validated(tmp_path):
+    path = tmp_path / "settings.yaml"
+    path.write_text("tertiary_boxes:\n  size_mm: 15\n  count: 4\n", encoding="utf-8")
+    assert load_settings(path).values["tertiary_boxes"] == {"size_mm": 15.0, "count": 4}
+
+    path.write_text("tertiary_boxes:\n  size_mm: 0\n  count: 0\n", encoding="utf-8")
+    loaded = load_settings(path)
+    assert loaded.values["tertiary_boxes"] == {"size_mm": 10.0, "count": 3}
+    assert len(loaded.warnings) == 2
+
+
 def test_language_setting_is_validated(tmp_path):
     path = tmp_path / "config.yaml"
     path.write_text("display:\n  language: ja\n", encoding="utf-8")

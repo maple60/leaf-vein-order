@@ -31,6 +31,8 @@ from qtpy.QtWidgets import (
 
 from .layers import ORDER_LABEL_COLORS
 
+# 3° の標本矩形の一辺の候補（mm）。原プロトコルの 10〜300 mm² に収まる。
+BOX_SIZE_CHOICES_MM = (5.0, 10.0, 15.0)
 
 NAVIGATION_BUTTONS = (
     "resume_button", "apply_scale_button", "add_roi_button", "apply_gaussian_button",
@@ -177,6 +179,10 @@ class WorkflowControls:
     undo_trace_button: QPushButton
     manual_paint_button: QPushButton
     trace_status_label: QLabel
+    box_size_combo: QComboBox
+    box_count_spinbox: QSpinBox
+    place_boxes_button: QPushButton
+    box_status_label: QLabel
     leaf_area_label: QLabel
     leaf_area_input: QLineEdit
     leaf_area_unit_combo: QComboBox
@@ -276,6 +282,14 @@ class WorkflowControls:
         ):
             paint_order_combo.addItem(_color_icon(ORDER_LABEL_COLORS[value]), text, value)
 
+        # 3° の標本矩形の一辺。設定ファイルの値が候補に無ければ足す。
+        box_size_combo = QComboBox()
+        for size_mm in BOX_SIZE_CHOICES_MM:
+            box_size_combo.addItem(_box_size_text(size_mm), size_mm)
+        box_count_spinbox = QSpinBox()
+        box_count_spinbox.setRange(1, 10)
+        box_count_spinbox.setValue(3)
+
         leaf_area_unit_combo = QComboBox()
         leaf_area_unit_combo.addItem("mm²", "mm2")
         leaf_area_unit_combo.addItem("cm²", "cm2")
@@ -365,6 +379,10 @@ class WorkflowControls:
             undo_trace_button=QPushButton("Undo Last Vein"),
             manual_paint_button=QPushButton("Paint / Edit Orders"),
             trace_status_label=QLabel("Create Order Labels, then mark two points."),
+            box_size_combo=box_size_combo,
+            box_count_spinbox=box_count_spinbox,
+            place_boxes_button=QPushButton("Place 3° Boxes"),
+            box_status_label=QLabel("3° boxes: none placed"),
             leaf_area_label=QLabel("Leaf area"),
             leaf_area_input=make_number_input("", "external area (optional)"),
             leaf_area_unit_combo=leaf_area_unit_combo,
@@ -442,6 +460,12 @@ class WorkflowControls:
         )
         controls.confirm_trace_button.setEnabled(False)
         controls.undo_trace_button.setEnabled(False)
+        controls.box_status_label.setWordWrap(True)
+        controls.box_size_combo.setCurrentIndex(controls.box_size_combo.findData(10.0))
+        controls.box_size_combo.setToolTip(
+            "Side length of each square 3° sample box. Keep one size for every leaf "
+            "so the sampled area is the same; set the default in the settings file."
+        )
         controls.set_cleanup_enabled(False)
         controls.set_measurement_enabled(False)
         # 動的propertyで強調だけを切り替える。ボタンの有効・無効は従来の工程が決める。
@@ -583,6 +607,25 @@ class WorkflowControls:
         orders_layout.addWidget(self.preview_trace_button)
         orders_layout.addWidget(self.confirm_trace_button)
         orders_layout.addWidget(self.undo_trace_button)
+        orders_layout.addWidget(_subheading("3° sample boxes"))
+        orders_layout.addWidget(
+            _hint(
+                "After all 1° / 2° veins, click each box centre: one per third "
+                "(bottom, middle, top), beside the midrib, spanning two or more "
+                "2° veins. Then paint 3° inside the boxes."
+            )
+        )
+        # 狭い dock でもはみ出さないよう、大きさと数を別の行に置く。
+        box_size_layout = QHBoxLayout()
+        box_size_layout.addWidget(QLabel("Size"))
+        box_size_layout.addWidget(self.box_size_combo, 1)
+        orders_layout.addLayout(box_size_layout)
+        box_count_layout = QHBoxLayout()
+        box_count_layout.addWidget(QLabel("Boxes"))
+        box_count_layout.addWidget(self.box_count_spinbox, 1)
+        orders_layout.addLayout(box_count_layout)
+        orders_layout.addWidget(self.place_boxes_button)
+        orders_layout.addWidget(self.box_status_label)
         orders_layout.addWidget(_subheading("Manual correction / 3°"))
         orders_layout.addLayout(paint_order_layout)
         orders_layout.addWidget(self.manual_paint_button)
@@ -799,6 +842,7 @@ class WorkflowControls:
         self.mark_trace_button.setEnabled(enabled)
         self.preview_trace_button.setEnabled(enabled)
         self.manual_paint_button.setEnabled(enabled)
+        self.place_boxes_button.setEnabled(enabled)
         if not enabled:
             self.confirm_trace_button.setEnabled(False)
             self.undo_trace_button.setEnabled(False)
@@ -814,6 +858,14 @@ class WorkflowControls:
         for control in (self.leaf_area_label, self.leaf_area_input, self.leaf_area_unit_combo):
             control.setVisible(external)
         self.confirmed_leaf_area_label.setVisible(not external)
+
+    def set_box_size(self, size_mm: float) -> None:
+        """Select a box size, adding it to the choices if it is not listed."""
+        index = self.box_size_combo.findData(float(size_mm))
+        if index < 0:
+            self.box_size_combo.addItem(_box_size_text(size_mm), float(size_mm))
+            index = self.box_size_combo.count() - 1
+        self.box_size_combo.setCurrentIndex(index)
 
     def set_measurement_enabled(self, enabled: bool) -> None:
         """Enable measurement once a mask (and so order labels) can exist."""
@@ -903,6 +955,10 @@ class WorkflowControls:
         )
         return answer == QMessageBox.StandardButton.Yes
 
+
+
+def _box_size_text(size_mm: float) -> str:
+    return f"{size_mm:g} mm ({size_mm * size_mm:g} mm²)"
 
 
 def _hint(text: str) -> QLabel:

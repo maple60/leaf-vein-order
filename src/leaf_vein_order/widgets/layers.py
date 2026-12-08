@@ -26,6 +26,9 @@ ROLE_ORDER_SEEDS = "order_seeds"
 ROLE_SCALE_BAR = "scale_bar"
 ROLE_SCALE_INDICATOR = "scale_indicator"
 ROLE_VEIN_PATHS = "vein_paths"
+# 3° の標本矩形の中心（Points）と、その外枠の表示（Shapes）。
+ROLE_TERTIARY_BOXES = "tertiary_boxes"
+ROLE_TERTIARY_BOX_OUTLINES = "tertiary_box_outlines"
 VEIN_PATH_ORDER_KEY = "order"
 SOURCE_IMAGE_KEY = "source_image"
 SOURCE_CROP_KEY = "source_crop"
@@ -274,7 +277,10 @@ class WorkflowLayers:
 
     def crop_for_layer(self, layer) -> Image | None:
         """Resolve a crop by layer identity without changing the viewer selection."""
-        if layer is not None and layer.metadata.get(ROLE_KEY) in ("trace_seeds", "trace_preview", "trace_crosshair"):
+        if layer is not None and layer.metadata.get(ROLE_KEY) in (
+            "trace_seeds", "trace_preview", "trace_crosshair",
+            ROLE_TERTIARY_BOXES, ROLE_TERTIARY_BOX_OUTLINES,
+        ):
             order_id = layer.metadata.get("trace_order_id")
             mask = self.order_labels_to_mask.get(order_id)
             crop = self.mask_to_crop.get(id(mask)) if mask is not None else None
