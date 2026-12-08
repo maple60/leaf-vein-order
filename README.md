@@ -35,7 +35,7 @@ National Museum of Nature and Science, Japan (CC BY 4.0); see
   1°–3°, with order labels, masks, a QC image, a skeleton branch table, and
   processing metadata (source checksum, calibration, thresholds, edits, versions).
 - **Distance to major veins**: straight-line distance from the leaf margin and
-  from the lamina to the measured 1°, 2°, and 3° centrelines, as summary
+  from the lamina to the measured 1° and 2° centrelines, as summary
   statistics and a per-point margin table.
 - **Resume** an unfinished annotation from its export folder.
 - **Step-by-step guidance**: the suggested next action is highlighted, and a guide

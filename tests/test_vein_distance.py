@@ -48,15 +48,20 @@ def test_margin_distance_measures_to_the_skeleton_centreline():
 
 def test_every_definition_is_reported_and_missing_orders_are_blank():
     leaf, labels, skeletons = _rectangle_leaf()
+    labels[labels == 2] = 0
+    del skeletons[2]
     result = measure_vein_distances(leaf, labels, skeletons)
     rows = _summary(result)
 
+    assert [name for name, _, _ in DISTANCE_DEFINITIONS] == [
+        "primary", "secondary", "primary_secondary",
+    ]
     assert len(result.summary) == 2 * len(DISTANCE_DEFINITIONS)
-    tertiary = rows[("tertiary", "margin")]
-    assert tertiary["mean_px"] is None and tertiary["n_points"] > 0
-    assert result.margin_points["distance_tertiary_px"].isna().all()
-    # 3° が無ければ major は 1°+2° と同じ。
-    assert rows[("major", "lamina")]["mean_px"] == rows[("primary_secondary", "lamina")]["mean_px"]
+    secondary = rows[("secondary", "margin")]
+    assert secondary["mean_px"] is None and secondary["n_points"] > 0
+    assert result.margin_points["distance_secondary_px"].isna().all()
+    # 2° が無ければ 1°+2° は 1° と同じ。
+    assert rows[("primary_secondary", "lamina")]["mean_px"] == rows[("primary", "lamina")]["mean_px"]
     # 校正していなければ mm の列は空。
     assert rows[("primary", "margin")]["mean_mm"] is None
     assert result.margin_points["distance_primary_mm"].isna().all()
@@ -70,7 +75,9 @@ def test_lamina_excludes_labelled_veins_and_holes_but_margin_ignores_holes():
     result = measure_vein_distances(holed, labels, skeletons)
     rows = _summary(result)
 
-    assert rows[("primary", "lamina")]["n_points"] == np.count_nonzero(holed & (labels == 0))
+    assert rows[("primary", "lamina")]["n_points"] == np.count_nonzero(
+        holed & ~np.isin(labels, (1, 2))
+    )
     reference = measure_vein_distances(leaf, labels, skeletons)
     assert len(result.margin_points) == len(reference.margin_points)
     assert set(result.margin_points["contour_id"]) == {0}
@@ -89,6 +96,19 @@ def test_margin_starts_near_the_base_and_flags_roi_edges():
     edge = points[points["on_roi_edge"]]
     assert len(edge) == pytest.approx(40, abs=2)
     assert np.allclose(edge["col"], -0.5)
+
+
+def test_tertiary_labels_do_not_change_any_distance():
+    leaf, labels, skeletons = _rectangle_leaf()
+    reference = measure_vein_distances(leaf, labels, skeletons)
+
+    # 3° を一部の矩形だけに塗っても、距離も葉肉の画素も変わらない。
+    labels[35:45, 60] = 3
+    skeletons[3] = (labels == 3).astype(np.uint8)
+    result = measure_vein_distances(leaf, labels, skeletons)
+
+    assert result.summary == reference.summary
+    assert not any("tertiary" in column for column in result.margin_points.columns)
 
 
 def test_rejects_mismatched_shapes():

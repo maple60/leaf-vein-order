@@ -269,13 +269,16 @@ major-vein network reaches toward the margin.
   so they include half the vein width.
 - **Distance**: straight-line (Euclidean) distance, in px and mm. It is not
   constrained to the lamina and may cross a sinus in deeply lobed leaves.
-- **Orders**: 1°, 2°, and 3° on their own, and 1°+2° and major (1°–3°)
-  combined, where each point takes the nearest vein of any included order.
+- **Orders**: 1° and 2° on their own, and 1°+2° combined, where each point
+  takes the nearest vein of either order. 3° veins are not used: they are
+  measured in sample boxes rather than over the whole leaf, so a whole-leaf
+  distance to them would mostly be the distance to unpainted parts.
 - **Margin**: the outline of the confirmed leaf mask with holes filled (the
   0.5-level contour, half a pixel outside the edge pixels), sampled every 1 px
   along its length.
-- **Lamina**: confirmed leaf-mask pixels without an order label. Minor veins,
-  which are not labelled, count as lamina; holes do not.
+- **Lamina**: confirmed leaf-mask pixels not labelled 1° or 2°. 3° and minor
+  veins count as lamina, so the result does not depend on how much of the leaf
+  has 3° labels; holes do not count.
 
 `*_vein_distance.csv` has one row per order and region (`margin` or `lamina`)
 with the number of points, mean, SD, minimum, 10th, 25th, 50th, 75th and 90th
@@ -601,12 +604,13 @@ Export はバックグラウンドで動くので、その間も napari を使�
   脈幅の半分を含みます。
 - **距離**: 直線距離（ユークリッド距離）で、px と mm で出します。葉身の中に限らないので、
   切れ込みの深い葉では湾入部を横切ることがあります。
-- **次数**: 1°、2°、3° を単独で、1°+2° と major（1°〜3°）を合算で測ります。合算では、
-  含まれるどの次数でも最も近い脈までの距離をとります。
+- **次数**: 1° と 2° を単独で、1°+2° を合算で測ります。合算では、どちらの次数でも
+  最も近い脈までの距離をとります。3° は使いません。3° は葉全体ではなく矩形の標本領域で
+  測るので、葉全体で距離を測ると、ほとんどが塗っていない部分までの距離になるためです。
 - **葉縁**: 確定した葉身マスクの穴を埋めた輪郭（0.5 の等値線で、縁の画素の半画素外側）を、
   輪郭に沿って 1 px ごとにとった点です。
-- **葉肉**: 確定した葉身マスクのうち、次数ラベルの付いていない画素です。ラベルを付けない
-  細脈は葉肉に含め、穴は含めません。
+- **葉肉**: 確定した葉身マスクのうち、1° と 2° のラベルが付いていない画素です。3° と
+  細脈は葉肉に含めるので、3° をどれだけ塗ったかで結果は変わりません。穴は含めません。
 
 `*_vein_distance.csv` には、次数と領域（`margin` または `lamina`）ごとに1行で、点の数、
 平均、SD、最小、10・25・50・75・90 パーセンタイル、最大を出します。

@@ -1,4 +1,8 @@
-"""Distance from the leaf margin and lamina to the nearest major-vein centreline.
+"""Distance from the leaf margin and lamina to the nearest 1° or 2° centreline.
+
+Only 1° and 2° veins are used: they are traced on the whole leaf, while 3°
+veins are usually measured in sample boxes, so a whole-leaf distance to 3°
+veins would mostly measure the distance to unpainted parts.
 
 The target of every distance is the measured skeleton (centreline) of each
 order: the same pixels whose length gives the vein length, so 1° is the single
@@ -11,9 +15,9 @@ Two regions are summarized for each order definition:
   every 1 px along its length.  Each point is also written to a CSV, in contour
   order, so points near the base, veins reaching the margin, or the ROI edge
   can be filtered afterwards.  Nothing is excluded here.
-* ``lamina``: leaf-mask pixels that carry no order label.  Unlabelled minor
-  veins therefore count as lamina, and every definition shares one set of
-  pixels.
+* ``lamina``: leaf-mask pixels not labelled 1° or 2°.  3° and minor veins
+  count as lamina, so the result does not depend on how much of the leaf has
+  3° labels, and every definition shares one set of pixels.
 """
 
 from __future__ import annotations
@@ -28,13 +32,11 @@ from skimage.measure import find_contours
 
 from .calibration import millimetres_per_pixel
 
-# 1°, 2°, 3° をそれぞれ単独で、さらに 1°+2° と major (1°–3°) を合算で測る。
+# 1°、2° を単独で、さらに 1°+2° を合算で測る。3° は葉全体には塗らないので使わない。
 DISTANCE_DEFINITIONS = (
     ("primary", "1", (1,)),
     ("secondary", "2", (2,)),
-    ("tertiary", "3", (3,)),
     ("primary_secondary", "1+2", (1, 2)),
-    ("major", "1+2+3", (1, 2, 3)),
 )
 
 DISTANCE_REGIONS = ("margin", "lamina")
@@ -68,10 +70,10 @@ MARGIN_POINT_COLUMNS = [
 
 # metadata.yaml に残す計測の定義。
 DISTANCE_METHOD = {
-    "target": "measured skeleton (centreline) of each order; 1° is the base-apex path",
+    "target": "measured 1° and 2° skeletons (centrelines); 1° is the base-apex path",
     "metric": "Euclidean (straight line, not constrained to the lamina)",
     "margin": "0.5-level contour of the hole-filled leaf mask, resampled every 1 px",
-    "lamina": "leaf-mask pixels without an order label (minor veins included)",
+    "lamina": "leaf-mask pixels not labelled 1° or 2° (3° and minor veins included)",
     "margin_start": "contour vertex nearest the 1° base, when the base is known",
     "filtering": "none; filter the margin point table afterwards",
 }
@@ -95,8 +97,8 @@ def measure_vein_distances(
 ) -> VeinDistanceResult:
     """Measure margin and lamina distances to each order definition's skeleton.
 
-    ``order_skeletons`` maps each single order (1, 2, 3) to the skeleton used
-    for its length.  ``base_rc`` (the 1° base) sets where each margin contour
+    ``order_skeletons`` maps each single order (1, 2) to the skeleton used for
+    its length; other orders are ignored.  ``base_rc`` (the 1° base) sets where each margin contour
     starts and gives ``base_distance`` for filtering near the petiole.
     """
     leaf = np.asarray(leaf_mask) > 0
@@ -107,7 +109,7 @@ def measure_vein_distances(
         pixel_size_mm = millimetres_per_pixel(pixel_size_mm)
 
     points = _margin_points(leaf, base_rc)
-    lamina = leaf & (labels == 0)
+    lamina = leaf & ~np.isin(labels, (1, 2))
     lamina_index = np.nonzero(lamina)
 
     summary: list[dict[str, Any]] = []
