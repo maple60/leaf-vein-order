@@ -160,6 +160,17 @@ def test_tertiary_box_settings_are_validated(tmp_path):
     assert len(loaded.warnings) == 2
 
 
+def test_preserve_labels_guard_setting_is_a_boolean(tmp_path):
+    path = tmp_path / "settings.yaml"
+    path.write_text("order_labels:\n  keep_preserve_labels_off: false\n", encoding="utf-8")
+    assert load_settings(path).values["order_labels"]["keep_preserve_labels_off"] is False
+
+    path.write_text("order_labels:\n  keep_preserve_labels_off: maybe\n", encoding="utf-8")
+    loaded = load_settings(path)
+    assert loaded.values["order_labels"]["keep_preserve_labels_off"] is True
+    assert len(loaded.warnings) == 1
+
+
 def test_language_setting_is_validated(tmp_path):
     path = tmp_path / "config.yaml"
     path.write_text("display:\n  language: ja\n", encoding="utf-8")

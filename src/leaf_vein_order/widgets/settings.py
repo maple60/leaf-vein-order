@@ -125,6 +125,10 @@ class SettingsWorkflow:
             "tertiary_min_gauge_mm": auto_order["tertiary_min_gauge_mm"],
         }
 
+        controls.keep_preserve_labels_off = bool(
+            values["order_labels"]["keep_preserve_labels_off"]
+        )
+
         boxes = values["tertiary_boxes"]
         controls.set_box_size(float(boxes["size_mm"]))
         controls.box_count_spinbox.setValue(int(boxes["count"]))

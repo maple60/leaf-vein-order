@@ -69,6 +69,9 @@ DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
         "size_mm": 10.0,
         "count": 3,
     },
+    "order_labels": {
+        "keep_preserve_labels_off": True,
+    },
 }
 
 DEFAULT_SETTINGS_YAML = """\
@@ -133,6 +136,12 @@ tertiary_boxes:
   size_mm: 10
   # Boxes per leaf: one each in the bottom, middle, and top thirds.
   count: 3
+
+order_labels:
+  # napari's "preserve labels" (B key) paints only over label 0. Every vein
+  # pixel of order_labels starts as Uncertain (4), so it would block all
+  # painting. true: switch it back off at once. false: allow it.
+  keep_preserve_labels_off: true
 """
 
 

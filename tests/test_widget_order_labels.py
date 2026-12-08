@@ -33,6 +33,23 @@ def test_paint_order_picker_sets_the_painted_label(widget_flow):
     assert combo.currentData() == 1
 
 
+def test_preserve_labels_is_switched_back_off_unless_allowed(widget_flow):
+    flow = widget_flow
+    _advance_to_mask(flow)
+    flow.widget.create_order_labels()
+    order_layer = flow.viewer.layers[flow.module.ORDER_LABELS_LAYER_NAME]
+
+    # B キーやチェックでオンにしても、すぐにオフへ戻る。
+    order_layer.preserve_labels = True
+    assert order_layer.preserve_labels is False
+    assert "Preserve labels" in flow.widget._controls.status_label.text()
+
+    # 設定で false にすれば、オンのまま使える。
+    flow.widget._controls.keep_preserve_labels_off = False
+    order_layer.preserve_labels = True
+    assert order_layer.preserve_labels is True
+
+
 def test_order_labels_restrict_edits_to_confirmed_mask(widget_flow):
     flow = widget_flow
     _, _, mask_layer = _advance_to_mask(flow)

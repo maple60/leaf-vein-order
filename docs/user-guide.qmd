@@ -152,6 +152,10 @@ labels outside it are cleared while inside annotations are kept. This boundary
 also applies on resume. Editing `leaf_mask` does not change the boundary until
 you confirm the leaf again. The export validation remains as a final check.
 Purple label 4 means Uncertain, not a confirmed fourth-order vein.
+napari's `preserve labels` (B key) paints only over label 0, so on
+`order_labels`, where every vein pixel already has a label, it would block all
+painting. It is switched back off at once; set
+`order_labels.keep_preserve_labels_off: false` in the settings to allow it.
 
 ## Tracing 1° and 2° veins
 
@@ -557,6 +561,10 @@ dock は、`3. Leaf mask`（葉身の確定と葉脈の抽出）と `4. Vein mas
 塗り分けは保たれます。この境界は再開時にも適用されます。`leaf_mask` を編集しても、
 葉身を再確定するまで境界は変わりません。Export 時の検査も最後の確認として残ります。
 紫のラベル 4 は Uncertain の意味で、4次脈と確定したわけではありません。
+napari の `preserve labels`（B キー）はラベル 0 の画素にしか塗りません。`order_labels` では
+脈の画素がすべてラベルを持つので、オンにすると何も塗れなくなります。そのため、オンにしても
+すぐにオフへ戻します。使いたいときは、設定ファイルで
+`order_labels.keep_preserve_labels_off: false` にしてください。
 
 ## 1次脈・2次脈の追跡
 

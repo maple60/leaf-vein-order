@@ -126,7 +126,27 @@ class OrderLabelsWorkflow:
             order_layer.events.selected_label.connect(
                 lambda event, layer=order_layer: self.on_layer_label_changed(layer)
             )
+            order_layer.events.preserve_labels.connect(
+                lambda event, layer=order_layer: self.keep_preserve_labels_off(layer)
+            )
             self.layers.order_label_selection_connected.add(order_id)
+        self.keep_preserve_labels_off(order_layer)
+
+    def keep_preserve_labels_off(self, order_layer: Labels) -> None:
+        """Undo napari's "preserve labels" (B key), which would block all painting.
+
+        It paints only over label 0, but every vein pixel of the order labels
+        already has a label (Uncertain is 4) and pixels outside the mask are
+        rejected, so nothing could be painted.
+        """
+        if not self.controls.keep_preserve_labels_off or not order_layer.preserve_labels:
+            return
+        order_layer.preserve_labels = False
+        self.controls.warn(
+            "Preserve labels was switched back off: on order_labels it blocks all "
+            "painting. Set order_labels.keep_preserve_labels_off to false in the "
+            "settings to allow it."
+        )
 
     def on_paint_order_changed(self, *args) -> None:
         """Switch the order-label layer to paint the order chosen in the dock."""

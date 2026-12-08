@@ -211,6 +211,7 @@ class WorkflowControls:
     # 設定ファイル由来で、対応する入力欄を持たない値。
     scale_bar_length_mm: float = 10.0
     activate_labels_after_marking: bool = True
+    keep_preserve_labels_off: bool = True
     auto_order_options: dict = field(default_factory=dict)
 
     @classmethod
