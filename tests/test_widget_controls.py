@@ -107,6 +107,22 @@ def test_leaf_and_vein_controls_belong_to_separate_stages(widget_flow):
     assert all("Clean Vein Mask" in NEXT_TIPS[language]["clean_mask_button"] for language in NEXT_TIPS)
 
 
+def test_step_instructions_are_tooltips_not_dock_text(widget_flow):
+    from qtpy.QtWidgets import QLabel
+
+    from leaf_vein_order.widgets.controls import SECTION_TIPS
+
+    controls = widget_flow.widget._controls
+    for key, section in controls.sections.items():
+        if key in SECTION_TIPS:
+            assert section.toggle_button.toolTip() == SECTION_TIPS[key]
+        # 説明文は dock に常時は出さない（状態表示の短いラベルだけ残す）。
+        tips = set(SECTION_TIPS.values())
+        assert not any(label.text() in tips for label in section.content.findChildren(QLabel))
+    assert "box centre" in controls.place_boxes_button.toolTip()
+    assert "base and tip" in controls.mark_trace_button.toolTip()
+
+
 def test_failed_leaf_confirmation_does_not_advance(widget_flow):
     flow = widget_flow
     flow.widget._controls.open_section("mask")

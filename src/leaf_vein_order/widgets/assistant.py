@@ -40,9 +40,12 @@ _STAGE_TIPS_JA = {
         "1°・2°はTrace asで次数を選び、\n"
         "Mark Start & Endで基部と先端を指定してください。\n"
         "Previewで経路を確認し、Confirm & Paintで確定します。\n"
-        "3°や修正はPaint asで手塗りできます。\n\n"
+        "1°・2°がすべて終わったら、Place 3° Boxesで矩形を置き、\n"
+        "3°は矩形の中だけをPaint asで塗ります。\n"
+        "細かい手順は、見出しやボタンにマウスを乗せると表示されます。\n\n"
         "【ショートカット：標準設定】\n"
         "・V：選択レイヤの表示／非表示\n"
+        "・Shift+V：選択レイヤ以外の表示を反転（もう一度押すと戻る）\n"
         "・右クリック：多角形の作図中に頂点を1つ戻す\n"
         "・Ctrl+Z：確定済みの塗り操作を元に戻す\n\n"
         "投げ縄（多角形）で塗る際は、Vで\n"
@@ -74,7 +77,9 @@ _NEXT_TIPS_JA = {
     "leaf_holes": "虫食いなど、本当の穴まで埋まっていないか確認してください。\n必要な穴は消しゴムで戻してから、\nConfirm Leaf & Extract Veinsで確定しましょう。",
     "clean_mask_button": "葉脈の抽出結果を確認しましょう。\n必要ならMask thresholdやClean Vein Maskで整え、\nよければCreate Order Labelsへ進んでください。",
     "create_order_labels_button": "葉脈マスクを確認できたら、\nCreate Order Labelsを押して次数を塗り分けましょう。",
-    "mark_trace_button": "1°・2°はTrace asで次数を選び、\nMark Start & Endで1本ずつ指定しましょう。\n3°や手修正はPaint / Edit Ordersで塗れます。",
+    "mark_trace_button": "1°・2°はTrace asで次数を選び、\nMark Start & Endで1本ずつ指定しましょう。\n終わったらPlace 3° Boxesで3°の矩形を置きます。",
+    "box_place": "3°の矩形の中心をクリックしてください。\n下・中・上の3分の1に1つずつ、主脈の脇で、\n2°を2本以上またぐ位置に置きます。",
+    "box_paint": "矩形を置けました。中心の点はドラッグで動かせます。\nPaint asで3° tertiaryを選び、\n矩形の中の3°を塗ってください。",
     "trace_start": "指定する葉脈の基部をクリックしてください（0 / 2）。\n次に同じ葉脈の先端を指定します。",
     "trace_end": "基部を指定できました（1 / 2）。\n次は同じ葉脈の先端をクリックしてください。",
     "preview_trace_button": "2点を指定できました。Preview Selected Veinで経路を確認しましょう。\n位置を直すときはSelect Pointsで赤い照準をドラッグできます。",
@@ -111,9 +116,12 @@ _STAGE_TIPS_EN = {
         "For 1° and 2°, choose the order in Trace as,\n"
         "then mark the base and tip with Mark Start & End.\n"
         "Check the path with Preview, then press Confirm & Paint.\n"
-        "Paint 3° veins and corrections with Paint as.\n\n"
+        "After all 1° and 2° veins, place boxes with Place 3° Boxes\n"
+        "and paint 3° with Paint as only inside them.\n"
+        "Hover over a heading or button for detailed steps.\n\n"
         "[Shortcuts: default settings]\n"
         "- V: show or hide the selected layer\n"
+        "- Shift+V: flip all other layers (press again to undo)\n"
         "- Right-click: undo the last vertex while drawing a polygon\n"
         "- Ctrl+Z: undo a finished paint operation\n\n"
         "When painting with the lasso (polygon), press V\n"
@@ -145,7 +153,9 @@ _NEXT_TIPS_EN = {
     "leaf_holes": "Check that real holes, such as insect damage, were not filled.\nErase the holes you need back,\nthen press Confirm Leaf & Extract Veins.",
     "clean_mask_button": "Check the extracted veins.\nTidy them with Mask threshold or Clean Vein Mask if needed,\nthen go on to Create Order Labels.",
     "create_order_labels_button": "When the vein mask looks right,\npress Create Order Labels to paint the orders.",
-    "mark_trace_button": "For 1° and 2°, choose the order in Trace as\nand mark one vein at a time with Mark Start & End.\nPaint 3° veins and fixes with Paint / Edit Orders.",
+    "mark_trace_button": "For 1° and 2°, choose the order in Trace as\nand mark one vein at a time with Mark Start & End.\nThen place the 3° boxes with Place 3° Boxes.",
+    "box_place": "Click the centre of a 3° box.\nPut one in each third (bottom, middle, top),\nbeside the midrib, spanning two or more 2° veins.",
+    "box_paint": "The boxes are placed; drag a centre to move it.\nChoose 3° tertiary in Paint as\nand paint the 3° veins inside the boxes.",
     "trace_start": "Click the base of the vein to trace (0 / 2).\nThen click the tip of the same vein.",
     "trace_end": "The base is marked (1 / 2).\nNow click the tip of the same vein.",
     "preview_trace_button": "Both points are marked. Check the path with Preview Selected Vein.\nTo move a point, drag its red marker with Select Points.",

@@ -52,7 +52,12 @@ def test_boxes_keep_the_chosen_count_and_follow_the_size(widget_flow):
     centres = flow.widget.place_tertiary_boxes()
     assert flow.viewer.layers.selection.active is centres
     assert centres.mode == "add"
+    assert centres.opacity == workflow.outlines_layer(order).opacity == 0.7
     assert flow.widget.box_count_spinbox.value() == 3
+    flow.app.processEvents()
+    from leaf_vein_order.widgets.assistant import NEXT_TIPS as tips
+
+    assert flow.widget.folipuka_assistant.message.text() == tips["en"]["box_place"]
     for point in ([0, 0], [1, 1], [1, 2], [0, 2]):
         centres.add(np.array(point, dtype=float))
         flow.app.processEvents()
@@ -60,6 +65,10 @@ def test_boxes_keep_the_chosen_count_and_follow_the_size(widget_flow):
 
     # 4つ目のクリックは捨て、数は右のペインの値を守る。
     np.testing.assert_array_equal(centres.data, [[0, 0], [1, 1], [1, 2]])
+    # 置き終えたら、ガイドは矩形の中を塗る案内に変わる。
+    from leaf_vein_order.widgets.assistant import NEXT_TIPS
+
+    assert flow.widget.folipuka_assistant.message.text() == NEXT_TIPS["en"]["box_paint"]
     outlines = workflow.outlines_layer(order)
     # 10 mm / 0.1 mm/px = 100 px
     assert _outline_sides(outlines) == [[100.0, 100.0]] * 3

@@ -32,6 +32,7 @@ BOX_CENTRES_LAYER_NAME = "3° box centres"
 BOX_OUTLINES_LAYER_NAME = "3° boxes"
 # 3° の塗り（緑）と見分けられるよう、QC 画像と同じ黄色で描く。
 BOX_COLOR = "#{:02x}{:02x}{:02x}".format(*(round(255 * value) for value in QC_BOX_RGB))
+BOX_OPACITY = 0.7
 
 
 def box_edge_width(shape) -> float:
@@ -144,15 +145,8 @@ class TertiaryBoxWorkflow:
                 edge_color=BOX_COLOR, face_color="transparent",
                 edge_width=edge,
             )
-        placed = len(centres.data)
-        if placed < count:
-            text = f"3° boxes: {placed} / {count} placed. Click the next box centre."
-        else:
-            text = (
-                f"3° boxes: {placed} / {count} placed. Drag a centre to move it; "
-                "paint 3° inside the boxes."
-            )
-        self.controls.box_status_label.setText(text)
+        # 手順の説明はガイドに任せ、ここは進み具合だけを1行で示す。
+        self.controls.box_status_label.setText(f"3° boxes: {len(centres.data)} / {count} placed.")
 
     def _create_layers(self, order: Labels) -> Points:
         metadata = {
@@ -164,6 +158,7 @@ class TertiaryBoxWorkflow:
         self.layers.viewer.add_shapes(
             name=self.layers.unique_name(BOX_OUTLINES_LAYER_NAME),
             translate=translate,
+            opacity=BOX_OPACITY,
             metadata={**metadata, ROLE_KEY: ROLE_TERTIARY_BOX_OUTLINES},
         )
         centres = self.layers.viewer.add_points(
@@ -173,6 +168,8 @@ class TertiaryBoxWorkflow:
             size=max(8, int(0.01 * max(order.data.shape))),
             face_color=BOX_COLOR,  # 中心の点
             border_color="black",
+            # 下の脈が透けるよう、枠（Shapes の既定 0.7）とそろえる。
+            opacity=BOX_OPACITY,
             metadata={**metadata, ROLE_KEY: ROLE_TERTIARY_BOXES},
         )
         centres.events.data.connect(

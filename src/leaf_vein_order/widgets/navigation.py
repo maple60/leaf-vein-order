@@ -2,7 +2,7 @@
 
 from qtpy.QtCore import QObject, QTimer
 
-from .layers import ROLE_KEY, SOURCE_IMAGE_KEY
+from .layers import ROLE_KEY, ROLE_TERTIARY_BOXES, SOURCE_IMAGE_KEY
 from .controls import NAVIGATION_BUTTONS
 from .assistant import NEXT_TIPS, STAGE_TIPS
 
@@ -121,7 +121,10 @@ class WorkflowNavigation(QObject):
             if id(layer) in self.watched:
                 continue
             role = layer.metadata.get(ROLE_KEY)
-            if role not in ("leaf_mask", "vein_mask", "order_labels", "roi_crop", "roi_shapes", "trace_seeds"):
+            if role not in (
+                "leaf_mask", "vein_mask", "order_labels", "roi_crop", "roi_shapes",
+                "trace_seeds", ROLE_TERTIARY_BOXES,
+            ):
                 continue  # 十字などの表示更新・ズームでは案内の再計算をしない。
             editing = role in EDITABLE_ROLES
             callback = self._edited if editing else self.schedule
@@ -195,9 +198,19 @@ class WorkflowNavigation(QObject):
                 recommend("preview_trace_button")
             else:
                 recommend(point_hint=True, tip="trace_start" if count == 0 else "trace_end")
+        elif self._box_centres_active(order):
+            boxes = self.widget._tertiary_box_workflow
+            if len(boxes.centres_layer(order).data) < boxes.count():
+                recommend(tip="box_place")
+            else:
+                recommend("manual_paint_button", tip="box_paint")
         else:
             painting = trace.target is order and trace.seeds is not None and not trace.seeds.visible
             recommend("mark_trace_button", "manual_paint_button", tip="manual_paint_button" if painting else None)
+
+    def _box_centres_active(self, order):
+        centres = self.widget._tertiary_box_workflow.centres_layer(order)
+        return centres is not None and self.layers.viewer.layers.selection.active is centres
 
     def _recommend(self, *buttons, point_hint=False, tip=None):
         """Keep the speech bubble and next-button highlight on the same state."""

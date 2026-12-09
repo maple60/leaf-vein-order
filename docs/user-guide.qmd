@@ -40,7 +40,9 @@ The dock shows seven numbered steps, one open at a time:
 6. **Leaf area & VLA**: use the confirmed ROI mask, or select an external area.
 7. **Export**: choose the output folder and press `Export Measurements`.
 
-Each step starts with a one-line instruction. Details follow.
+To keep the dock short, step instructions are not shown in it. Hover over a
+step's heading, `Mark Start & End`, or `Place 3° Boxes` to read them as a
+tooltip; the guide (on at start) explains the next action. Details follow.
 
 Blue borders and a light blue background mark the suggested next action.
 Guidance follows successful results, not clicks or progress reaching 100%.
@@ -51,7 +53,7 @@ edits recommend Export again. Cleanup remains optional and other enabled
 actions stay available. Resumed analyses return to the annotation guidance.
 The mascot's speech follows the same next-action decisions: smoothing, leaf-mask
 review, hole filling, vein cleanup, endpoint entry (0/1/2 points), preview,
-confirmation, manual painting, and export each have a short message. Failed or
+confirmation, 3° box placement, manual painting, and export each have a short message. Failed or
 cancelled operations do not advance the guide. Hiding the guide keeps it hidden
 while its message continues to follow the current analysis. The guide speaks
 English by default; choose **日本語** in **Guide language** under `Settings` to
@@ -463,7 +465,9 @@ dock には番号付きの7つの手順が並び、一度に1つだけ開きま�
 6. **Leaf area & VLA**：確定した ROI のマスクを使うか、外部の面積を選ぶ。
 7. **Export**：出力フォルダを選び、`Export Measurements` を押す。
 
-各手順の先頭には1行の操作説明があります。詳細は以下のとおりです。
+dock を短く保つため、手順の説明は dock には表示しません。各手順の見出し、
+`Mark Start & End`、`Place 3° Boxes` にマウスを乗せると、ツールチップで読めます。
+次の操作はガイド（起動時は表示）が案内します。詳細は以下のとおりです。
 
 次に勧める操作は、青い枠と薄い青の背景で示します。案内はクリックや進捗の 100% ではなく、
 処理が成功したかどうかで進みます。点の入力中は、ボタンではなくその説明を強調します。
@@ -472,7 +476,7 @@ dock には番号付きの7つの手順が並び、一度に1つだけ開きま�
 Export を勧めます。整形（cleanup）は任意で、有効なほかの操作もそのまま使えます。
 再開した解析では、塗り分けの案内に戻ります。
 マスコットの吹き出しも、同じ「次の操作」の判断に従います。平滑化、葉身マスクの確認、
-穴埋め、葉脈の整形、端点の入力（0/1/2 点）、プレビュー、確定、手塗り、Export のそれぞれに
+穴埋め、葉脈の整形、端点の入力（0/1/2 点）、プレビュー、確定、3° の矩形の配置、手塗り、Export のそれぞれに
 短い説明があります。失敗・中止した操作では案内は進みません。ガイドを隠しても非表示の
 ままで、吹き出しの内容は現在の解析に合わせて更新され続けます。ガイドは既定では英語で
 表示します。日本語にするには、`Settings` の **Guide language** で **日本語** を選びます

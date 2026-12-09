@@ -160,8 +160,8 @@ signals by `ProgressReporter` in `widgets/progress.py`.
 
 ## The flow as the user sees it
 
-The dock lists seven numbered steps, each starting with a one-line
-instruction.
+The dock lists seven numbered steps. Their instructions are tooltips on the
+step headings and the guide's messages, which keeps the dock short.
 
 | Step | Dock label | What to do |
 |---|---|---|
@@ -1074,7 +1074,7 @@ flowchart TD
 
 ## ユーザーから見た流れ
 
-dock は次の7つの手順に番号付きで並び、各手順の先頭に1行の操作説明があります。
+dock は次の7つの手順に番号付きで並びます。手順の説明は見出しのツールチップとガイドに任せ、dock を短く保ちます。
 
 | 手順 | dock の表示 | やること |
 |---|---|---|

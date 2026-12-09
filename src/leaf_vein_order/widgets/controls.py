@@ -42,6 +42,58 @@ NAVIGATION_BUTTONS = (
 )
 
 
+# 手順の説明は dock に常時は出さず、見出しとボタンのツールチップ、ガイドに任せる。
+SECTION_TIPS = {
+    "image": (
+        "Open the leaf scan (File > Open, or drag it into napari). "
+        "Enter the scan resolution, then press Apply Scale."
+    ),
+    "roi": (
+        "Draw one rectangle or polygon, then press Add ROI. For a polygon, "
+        "select the polygon tool on the ROI Shapes layer; click vertices and "
+        "double-click to finish. Leave a little background around the leaf "
+        "and exclude dirt."
+    ),
+    "mask": (
+        "Apply Gaussian, then Apply Otsu to review leaf_mask. Paint or erase "
+        "the blade boundary and remove the petiole and debris. Fill holes "
+        "fills enclosed gaps; erase real holes again before confirming. "
+        "Confirm Leaf calculates area and extracts veins inside it. For a "
+        "local ROI, the area is that region, not the whole leaf."
+    ),
+    "vein_mask": (
+        "Review the extracted vein_mask. Adjust the vein threshold if needed, "
+        "then optionally clean small objects and holes. Paint or erase on "
+        "vein_mask for manual corrections before assigning vein orders. Vein "
+        "edits stay inside the confirmed leaf mask."
+    ),
+    "orders": (
+        "Press Create Order Labels: every vein pixel starts as Uncertain "
+        "(purple). Trace each 1° / 2° vein from two points, then place the 3° "
+        "boxes and paint 3° inside them. Use manual correction for touch-ups; "
+        "brush size is in napari's layer controls."
+    ),
+    "leaf_area": (
+        "Use the confirmed specimen mask for VLA in the same ROI. External "
+        "area is an explicit override; match it to the region and "
+        "preparation state of the measured veins."
+    ),
+    "export": (
+        "Writes per-order length/VLA, branch diameter (mean/median/max), "
+        "labels, QC, and metadata into a new folder for each export."
+    ),
+}
+MARK_TRACE_TIP = (
+    "Mark the base and tip of ONE vein. Preview its course, then Confirm & "
+    "Paint. Repeat for each secondary. Existing 1° pixels are protected when "
+    "tracing 2°. If disconnected, repair vein_mask."
+)
+PLACE_BOXES_TIP = (
+    "After all 1° / 2° veins, click each box centre: one per third (bottom, "
+    "middle, top), beside the midrib, spanning two or more 2° veins. Then "
+    "paint 3° inside the boxes."
+)
+
 def make_number_input(text: str = "", placeholder: str = "") -> QLineEdit:
     """Return a plain text box that only accepts non-negative decimals.
 
@@ -498,12 +550,6 @@ class WorkflowControls:
         calibration_value_layout.addWidget(self.calibration_unit_combo)
 
         image_layout = QVBoxLayout()
-        image_layout.addWidget(
-            _hint(
-                "Open the leaf scan (File > Open, or drag it into napari). "
-                "Enter the scan resolution, then press Apply Scale."
-            )
-        )
         image_layout.addLayout(calibration_method_layout)
         image_layout.addLayout(calibration_value_layout)
         image_layout.addWidget(self.draw_scale_bar_button)
@@ -512,14 +558,6 @@ class WorkflowControls:
         image_layout.addWidget(self.resume_button)
 
         roi_layout = QVBoxLayout()
-        roi_layout.addWidget(
-            _hint(
-                "Draw one rectangle or polygon, then press Add ROI. "
-                "For a polygon, select the polygon tool on the ROI Shapes layer; "
-                "click vertices and double-click to finish. "
-                "Leave a little background around the leaf and exclude dirt."
-            )
-        )
         roi_layout.addWidget(self.add_roi_button)
 
         threshold_layout = QHBoxLayout()
@@ -531,15 +569,6 @@ class WorkflowControls:
         gaussian_layout.addWidget(self.gaussian_sigma_spinbox, 1)
 
         mask_layout = QVBoxLayout()
-        mask_layout.addWidget(
-            _hint(
-                "Apply Gaussian, then Apply Otsu to review leaf_mask. Paint or "
-                "erase the blade boundary and remove the petiole and debris. "
-                "Fill holes fills enclosed gaps; erase real holes again before confirming. "
-                "Confirm Leaf calculates area and extracts veins inside it. "
-                "For a local ROI, the area is that region, not the whole leaf."
-            )
-        )
         mask_layout.addLayout(gaussian_layout)
         mask_layout.addWidget(self.apply_gaussian_button)
         mask_layout.addWidget(self.exclude_background_checkbox)
@@ -549,12 +578,6 @@ class WorkflowControls:
         mask_layout.addWidget(self.confirm_leaf_button)
         mask_layout.addWidget(self.leaf_area_status_label)
         vein_mask_layout = QVBoxLayout()
-        vein_mask_layout.addWidget(_hint(
-            "Review the extracted vein_mask. Adjust the vein threshold if needed, "
-            "then optionally clean small objects and holes. Paint or erase on "
-            "vein_mask for manual corrections before assigning vein orders. "
-            "Vein edits stay inside the confirmed leaf mask."
-        ))
         vein_mask_layout.addWidget(self.invert_threshold_checkbox)
         vein_mask_layout.addWidget(self.threshold_label)
         vein_mask_layout.addLayout(threshold_layout)
@@ -579,14 +602,6 @@ class WorkflowControls:
         paint_order_layout.addWidget(self.paint_order_combo, 1)
 
         orders_layout = QVBoxLayout()
-        orders_layout.addWidget(
-            _hint(
-                "Press Create Order Labels: every vein pixel starts as "
-                "Uncertain (purple). Trace each 1° / 2° vein from two points "
-                "below, then confirm it. Use manual correction for 3° and "
-                "touch-ups; brush size is in napari's layer controls."
-            )
-        )
         orders_layout.addWidget(self.create_order_labels_button)
         orders_layout.addWidget(self.edit_mask_button)
         orders_layout.addWidget(_subheading("Trace one 1° / 2° vein"))
@@ -595,27 +610,17 @@ class WorkflowControls:
         trace_order_layout.addWidget(self.trace_order_combo, 1)
         orders_layout.addLayout(trace_order_layout)
         orders_layout.addWidget(self.smooth_trace_checkbox)
-        orders_layout.addWidget(
-            _hint(
-                "Mark the base and tip of ONE vein. Preview its course, then "
-                "Confirm & Paint. Repeat for each secondary. Existing 1° pixels "
-                "are protected when tracing 2°. If disconnected, repair vein_mask."
-            )
-        )
         # 狭い dock でもはみ出さないよう、縦に並べる。
+        self.mark_trace_button.setToolTip(MARK_TRACE_TIP)
+        self.place_boxes_button.setToolTip(PLACE_BOXES_TIP)
         orders_layout.addWidget(self.mark_trace_button)
         orders_layout.addWidget(self.trace_status_label)
         orders_layout.addWidget(self.preview_trace_button)
-        orders_layout.addWidget(self.confirm_trace_button)
-        orders_layout.addWidget(self.undo_trace_button)
+        confirm_layout = QHBoxLayout()
+        confirm_layout.addWidget(self.confirm_trace_button)
+        confirm_layout.addWidget(self.undo_trace_button)
+        orders_layout.addLayout(confirm_layout)
         orders_layout.addWidget(_subheading("3° sample boxes"))
-        orders_layout.addWidget(
-            _hint(
-                "After all 1° / 2° veins, click each box centre: one per third "
-                "(bottom, middle, top), beside the midrib, spanning two or more "
-                "2° veins. Then paint 3° inside the boxes."
-            )
-        )
         # 狭い dock でもはみ出さないよう、大きさと数を別の行に置く。
         box_size_layout = QHBoxLayout()
         box_size_layout.addWidget(QLabel("Size"))
@@ -637,13 +642,6 @@ class WorkflowControls:
         leaf_area_layout.addWidget(self.leaf_area_unit_combo)
 
         leaf_area_section_layout = QVBoxLayout()
-        leaf_area_section_layout.addWidget(
-            _hint(
-                "Use the confirmed specimen mask for VLA in the same ROI. "
-                "External area is an explicit override; match it to the region "
-                "and preparation state of the measured veins."
-            )
-        )
         leaf_area_section_layout.addWidget(self.leaf_area_source_combo)
         leaf_area_section_layout.addWidget(self.confirmed_leaf_area_label)
         leaf_area_section_layout.addLayout(leaf_area_layout)
@@ -654,12 +652,6 @@ class WorkflowControls:
         output_dir_layout.addWidget(self.change_output_dir_button)
 
         export_layout = QVBoxLayout()
-        export_layout.addWidget(
-            _hint(
-                "Writes per-order length/VLA, branch diameter (mean/median/max), "
-                "labels, QC, and metadata into a new folder for each export."
-            )
-        )
         export_layout.addLayout(output_dir_layout)
         export_layout.addWidget(self.export_button)
         export_layout.addWidget(self.progress_bar)
@@ -694,12 +686,14 @@ class WorkflowControls:
             ("settings", "Settings", settings_layout),
         )
         for key, title, stage_layout in stage_layouts:
+            stage_layout.setSpacing(4)
             section = CollapsibleSection(
                 title,
                 stage_layout,
                 expanded=(key == "image"),
                 key=key,
             )
+            section.toggle_button.setToolTip(SECTION_TIPS.get(key, ""))
             section.toggle_button.toggled.connect(
                 lambda checked, key=key: self._on_section_toggled(key, checked)
             )
@@ -962,13 +956,6 @@ def _box_size_text(size_mm: float) -> str:
     return f"{size_mm:g} mm ({size_mm * size_mm:g} mm²)"
 
 
-def _hint(text: str) -> QLabel:
-    """Return a short, wrapped instruction shown at the top of a step."""
-    label = QLabel(text)
-    label.setWordWrap(True)
-    label.setAlignment(Qt.AlignmentFlag.AlignTop)
-    label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-    return label
 
 
 def _subheading(text: str) -> QLabel:
