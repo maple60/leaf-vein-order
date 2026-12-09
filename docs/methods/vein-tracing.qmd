@@ -380,9 +380,10 @@ not from the paths at confirmation, so manual repainting is included.
   (`primary_path_skeleton`). If no end points are recorded, the two ends of
   the best-supported connected component are estimated by two searches
   weighted by length × diameter². Both assume a leaf with a single 1° vein.
-- **2° and 3° veins**: each label region is skeletonized and split by skan
-  into branches at junctions and end points; $L_k$ is the sum of branch
-  lengths.
+- **2° and 3° veins**: each label region is skeletonized, spurs from its
+  bumpy outline are removed ([Removing skeleton spurs](spur-pruning.qmd)),
+  and the rest is split by skan into branches at junctions and end points;
+  $L_k$ is the sum of branch lengths.
 - **Combined rows** (1° + 2°, and major = 1° to 3° following @sack2013a): the **sum** of the per-order $L_k$. Re-skeletonizing the combined
   region let the skeleton cut corners at order boundaries, which could make
   major shorter than 1°.
@@ -410,10 +411,8 @@ order.
 
 ### Cautions
 
-- Spur removal (`prune_spurs` in
-  [section 4.8 of the supplement](auto-order-archive.qmd)) is **not**
-  applied to 2° and 3° lengths. Thick label regions can come out longer by
-  the length of their spurs.
+- Spur removal ([Removing skeleton spurs](spur-pruning.qmd)) can shorten
+  a free vein end by up to one diameter.
 - Lengths measured along pixel chains come out up to about 8% too long,
   depending on the line direction (at 22.5°). They are exact at 0°
   (horizontal or vertical) and 45° (diagonal). The bias depends only on
@@ -742,7 +741,7 @@ Export では、確定時の経路ではなく、**その時点の次数ラベ�
 
 - **1次脈**：ラベル 1 の領域を骨格化し、3.2節と同じコストで、最後に確定した1次脈の端点（骨格に合わせた点）を結ぶ**1本の経路**の長さを測ります（`primary_path_skeleton`）。
   端点の記録がないときは、長さ×直径² で重みを付けた2回の探索で、最も支持の大きい連結成分の両端を推定します。どちらも1次脈が1本の葉を前提にしています。
-- **2次脈・3次脈**：それぞれのラベル領域を骨格化し、skan で分岐点・端点ごとの枝に分け、枝の長さの合計を $L_k$ とします。
+- **2次脈・3次脈**：それぞれのラベル領域を骨格化し、輪郭のでこぼこから出たひげを除いてから（[骨格のひげの除去](spur-pruning.qmd)）、skan で分岐点・端点ごとの枝に分け、枝の長さの合計を $L_k$ とします。
 - **合算の行**（1次+2次と、@sack2013a に従って1〜3次をまとめた major）：次数ごとの $L_k$ の**和**です。まとめた領域を骨格化し直すと、次数の境目で骨格が近道をし、major が1次脈より短くなることがあったためです。
 - ラベル 4（Uncertain）はどの次数にも含めません。
 
@@ -764,7 +763,7 @@ $A$ は、確定した葉身 mask の面積 $|L|\,s^2$ か、別に測った葉�
 
 ### 注意点
 
-- 2次脈・3次脈の長さには、ひげを除く処理（[補足資料の 4.8 節](auto-order-archive.qmd) の `prune_spurs`）を**かけていません**。太いラベル領域ほど、ひげの分だけ長めに出ることがあります。
+- ひげを除く処理（[骨格のひげの除去](spur-pruning.qmd)）で、脈の自由な端が最大で直径1つ分短くなることがあります。
 - 画素の鎖で測る長さは、線の向きによって最大で約 8% 長く出ます（22.5° のとき）。0°（縦横）と 45°（斜め）では正確です。偏りは向きだけで決まり、太さや次数には依存しません。
 
 ![直線を画素の鎖で測ったときの長さの比（補足資料より）](../figures/auto-order/ja/chain_length_bias.png)

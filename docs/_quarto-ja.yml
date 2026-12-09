@@ -20,6 +20,8 @@ website:
         menu:
           - href: methods/vein-tracing.qmd
             text: 葉脈 mask と次数の追跡
+          - href: methods/spur-pruning.qmd
+            text: 骨格のひげの除去
           - href: methods/skeletonization.qmd
             text: 葉脈の抽出
           - href: methods/auto-order-archive.qmd

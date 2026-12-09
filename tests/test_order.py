@@ -263,3 +263,24 @@ def test_measured_length_ignores_spurs_on_a_thick_vein():
     primary = next(row for row in rows if row["label_name"] == "primary")
 
     assert primary["length_px"] == pytest.approx(360, rel=0.1)
+
+
+def test_secondary_and_tertiary_lengths_ignore_spurs():
+    """The same bumpy thick vein painted as 2° (or 3°) is measured without spurs."""
+    from leaf_vein_order.order import _skeleton_and_length
+
+    labels = np.zeros((120, 480), np.uint8)
+    labels[40:80, 40:440] = 2
+    for col in range(70, 420, 30):
+        labels[34:40, col:col + 6] = 2
+        labels[80:86, col + 15:col + 21] = 2
+
+    skeletons = {}
+    rows = measure_order_labels(labels, pixel_size_mm=0.01, order_skeletons=skeletons)
+    secondary = next(row for row in rows if row["label_name"] == "secondary")
+    _, unpruned = _skeleton_and_length(labels == 2, prune=False)
+
+    assert unpruned > 1.2 * 360
+    assert secondary["length_px"] == pytest.approx(360, rel=0.1)
+    # 矩形や距離に渡す骨格も、測った（ひげを除いた）骨格と同じ。
+    assert int(np.count_nonzero(skeletons[2])) == secondary["skeleton_pixels"]

@@ -19,6 +19,8 @@ website:
         menu:
           - href: methods/vein-tracing.qmd
             text: Vein mask and order tracing
+          - href: methods/spur-pruning.qmd
+            text: Removing skeleton spurs
           - href: methods/skeletonization.qmd
             text: Extracting veins
           - href: methods/auto-order-archive.qmd

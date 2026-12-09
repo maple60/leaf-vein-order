@@ -1,0 +1,259 @@
+---
+title: "Removing skeleton spurs"
+title-ja: "骨格のひげの除去"
+---
+
+:::: {.content-visible unless-profile="ja"}
+
+## Purpose
+
+Vein length is measured along the **skeleton**, the one-pixel-wide centre
+line of each painted order. Skeletonizing a thick region also gives a short
+side branch for every bump on its outline, such as the place where a thinner
+vein was attached. These side branches are called **spurs**. They are not
+veins, but they add to the length, so 2° and 3° lengths and VLA come out too
+long.
+
+The export therefore removes spurs from the 2°, 3°, and Uncertain skeletons
+before measuring them. This page explains how spurs are found
+(`prune_spurs` in `skeleton.py`), what is kept, and how large the effect is.
+
+::: {.callout-note}
+## About the figures
+
+The figures apply the plugin's own functions to a **synthetic 2° vein**
+included in the repository, because the real scans are not. They can be
+reproduced with:
+
+```bash
+uv run python docs/scripts/spur_pruning_figures.py
+```
+
+The synthetic vein is 16–26 px wide with small bumps on its outline, one real
+side branch, and one short isolated piece.
+:::
+
+## Where it runs
+
+1. Each order's label region (1°, 2°, 3°, Uncertain) is skeletonized
+   **separately**, so a 3° vein leaving a 2° vein belongs to the 3° skeleton,
+   not to the 2° one.
+2. **2°, 3°, and Uncertain**: spurs are removed from the skeleton, and the
+   length is the sum of the branch lengths of what remains (`order.py`).
+3. **1°**: unchanged. It is measured along a single path between the base and
+   the apex, which never includes spurs (see
+   [Vein mask and order tracing](vein-tracing.qmd), section 5).
+4. The same pruned skeletons are used by the
+   [3° sample boxes](../user-guide.qmd#tertiary-sample-boxes) and the
+   [distances to major veins](../user-guide.qmd#distance-to-major-veins).
+   The boxes clip the skeleton **after** pruning. Clipping first would cut
+   veins at the box edge into short dead ends that look like spurs.
+5. The branch table (`*_branch_table.csv`) stays unpruned, for checking.
+
+`metadata.yaml` records the method under `order_labels.other_lengths`.
+
+## Method
+
+Let $S$ be the skeleton of one order's region $R$, and let the vein diameter
+at a skeleton pixel $p$ be twice its distance to the background,
+
+$$
+d(p) = 2\,\mathrm{EDT}_R(p).
+$$
+
+skan splits $S$ into branches at junctions and end points. Each branch has a
+length $L_b$ (the sum of steps of 1 or $\sqrt{2}$ px) and a type:
+
+| Type | Branch | Checked |
+|---|---|---|
+| 0 | end point to end point (an isolated piece) | no |
+| 1 | end point to junction | **yes** |
+| 2 | junction to junction | no |
+| 3 | closed loop | no |
+
+A type-1 branch $b$ whose junction is at $j_b$ is a spur when
+
+$$
+L_b < k \, d(j_b), \qquad k = 1,
+$$
+
+and its pixels are removed, except the junction pixel itself. Pixels left
+with no neighbour are dropped. Removing spurs can expose new ones (a spur
+that itself forked near its tip), so this is repeated, up to two rounds; it
+stops early when nothing is removed.
+
+### Why the diameter is the threshold
+
+A spur runs from the centre line to the outline, so its length is about one
+**radius** of the vein. A real branch continues beyond the edge of the vein
+it leaves, so it is longer than one **diameter**. Comparing with the diameter
+at the junction separates the two, and the threshold scales with the vein:
+large for a thick 2° vein, a few pixels for a thin 3° vein.
+
+![(a) A spur from a bump on the outline: its length L (orange) is shorter than the diameter d at its junction (red circle), so it is removed. (b) A real side branch (magenta) is much longer than d and is kept. Both are enlarged from Fig. 1.](../figures/spur-pruning/en/rule.png)
+
+## Result
+
+![(a) Skeleton of the synthetic 2° region; orange: the 23 branches judged to be spurs. (b) The skeleton that is measured after pruning. The dashed boxes in (a) are enlarged in Fig. 2.](../figures/spur-pruning/en/before_after.png)
+
+| Skeleton | Length |
+|---|---|
+| Before pruning | 938 px |
+| After pruning | 702 px |
+| Drawn centre lines (measured the same way) | 687 px |
+
+Before pruning, the skeleton was 37% longer than the centre lines used to
+draw the vein. After pruning it is 2% longer. The rest comes mostly from
+measuring along pixel chains, which reads up to about 8% long depending on
+the line direction (see [Vein mask and order tracing](vein-tracing.qmd),
+section 5).
+
+## What is kept, and what can be lost
+
+![(a) A free end with a bump just before it: the last stretch (14 px) is also an end-to-junction branch shorter than the diameter, so it is removed together with the spur. (b) An isolated short piece (end point to end point) is kept.](../figures/spur-pruning/en/side_effects.png)
+
+- **Free ends can lose up to one diameter.** The stretch from a vein's last
+  junction to its tip is also a type-1 branch. If a bump sits close to the
+  tip, that stretch is shorter than the diameter and is removed (Fig. 3a).
+- **Isolated pieces, loops, and stretches between junctions are kept**, for
+  example a short 3° piece cut off inside a sample box (Fig. 3b), or a loop
+  around a small hole in the paint.
+- **A bump that itself forks is kept.** Its two arms meet at a fork inside
+  the thin bump, where the diameter is small, so the arms are longer than the
+  threshold there.
+- **A real branch shorter than the diameter of its parent is removed.**
+  Within one order this is rare, and such a branch adds little length.
+
+## Effect on real leaves
+
+On the latest export of each leaf scanned at 2400 dpi, pruning shortened the
+2° length by 0.2–8.6% (median 1.9%, 35 leaves) and the 3° length by 1.7–6.6%
+(5 leaves). 2° veins traced from two clicks have smooth outlines and few
+spurs; regions with rough outlines, such as hand-painted or auto-assigned
+ones, lose more. In the earlier auto-assignment test on a 3200 dpi *Quercus
+serrata* leaf, 2° and 3° became 6% and 9% shorter
+([supplement](auto-order-archive.qmd), section 4.8).
+
+These percentages include the length lost at free ends, so they are an upper
+bound on the length of the spurs themselves.
+
+Pruning takes about 3–18 s per order for a leaf at 2400 dpi, plus about 8 s
+once per session to compile numba code in skan.
+
+## Parameters
+
+| Name | Value | Role |
+|---|---|---|
+| $k$ (`length_factor`) | 1.0 | A type-1 branch shorter than $k\,d$ at its junction is a spur |
+| Rounds (`max_rounds`) | 2 | Repeats, for spurs that forked near their tip |
+
+::::
+
+:::: {.content-visible when-profile="ja"}
+
+## 目的
+
+葉脈の長さは、塗った次数ごとの領域の**骨格**（幅1画素の中心線）に沿って測ります。
+太い領域を骨格化すると、輪郭のでこぼこ（細い脈が付いていた跡など）の一つ一つから、短い横枝が出ます。
+この横枝を**ひげ**（spur）と呼びます。ひげは脈ではありませんが長さに加わるので、2次脈・3次脈の長さと VLA が長めに出ます。
+
+そのため Export では、2次脈・3次脈・Uncertain の骨格からひげを除いてから長さを測ります。
+このページでは、ひげの見分け方（`skeleton.py` の `prune_spurs`）、残るもの、影響の大きさを説明します。
+
+::: {.callout-note}
+## 図について
+
+実際のスキャン画像はリポジトリに含めていないので、図はリポジトリにある**合成の2次脈**にプラグイン自身の関数を当てて描いています。次のコマンドで再現できます。
+
+```bash
+uv run python docs/scripts/spur_pruning_figures.py
+```
+
+合成の脈は幅 16〜26 px で、輪郭に小さなでこぼこがあり、本物の横枝を1本と、孤立した短い片を1つ含みます。
+:::
+
+## どこで使うか
+
+1. 次数ごとのラベル領域（1次・2次・3次・Uncertain）を**別々に**骨格化します。2次脈から出る3次脈は、2次脈ではなく3次脈の骨格に入ります。
+2. **2次脈・3次脈・Uncertain**：骨格からひげを除き、残った枝の長さの合計を長さとします（`order.py`）。
+3. **1次脈**：変わりません。基部と先端を結ぶ1本の経路で測るので、もともとひげを含みません（[葉脈 mask と次数の追跡](vein-tracing.qmd) の5節）。
+4. [3° の標本矩形](../user-guide.qmd#tertiary-sample-boxes) と [主要脈までの距離](../user-guide.qmd#distance-to-major-veins) も、同じ（ひげを除いた）骨格を使います。
+   矩形では、ひげを除いた**後**に骨格を切り取ります。先に切り取ると、矩形の縁で切れた脈が短い行き止まりになり、ひげと見分けられなくなるためです。
+5. 確認用の枝の表（`*_branch_table.csv`）は、ひげを除く前のまま残します。
+
+`metadata.yaml` の `order_labels.other_lengths` に、この方法を記録します。
+
+## 方法
+
+ある次数の領域 $R$ の骨格を $S$ とします。骨格の画素 $p$ での脈の直径は、背景までの距離の2倍です。
+
+$$
+d(p) = 2\,\mathrm{EDT}_R(p)
+$$
+
+skan で $S$ を分岐点と端点ごとの枝に分けます。枝ごとに、長さ $L_b$（1 または $\sqrt{2}$ px の歩みの和）と種類が決まります。
+
+| 種類 | 枝 | 調べるか |
+|---|---|---|
+| 0 | 端点から端点（孤立した片） | 調べない |
+| 1 | 端点から分岐点 | **調べる** |
+| 2 | 分岐点から分岐点 | 調べない |
+| 3 | 閉じた輪 | 調べない |
+
+分岐点 $j_b$ につながる種類 1 の枝 $b$ は、
+
+$$
+L_b < k \, d(j_b), \qquad k = 1
+$$
+
+のときにひげとみなし、分岐点の画素を残してその画素を消します。隣の画素がなくなった画素も消します。
+ひげを除くと、新しいひげが現れることがあります（先端近くで枝分かれしていたひげなど）。そのため2回まで繰り返し、何も消えなければその時点で終えます。
+
+### 直径を基準にする理由
+
+ひげは中心線から輪郭まで伸びる枝なので、長さはおよそ脈の**半径**です。
+本物の枝は、出ていく先の脈の縁を越えて続くので、**直径**より長くなります。
+分岐点での直径と比べれば、この2つを分けられます。基準は脈の太さに合わせて変わり、太い2次脈では大きく、細い3次脈では数画素になります。
+
+![(a) 輪郭のでこぼこから出たひげ。長さ L（橙）が分岐点での直径 d（赤い円）より短いので除く。(b) 本物の横枝（赤紫）は d よりずっと長いので残す。どちらも図1の一部を拡大したもの。](../figures/spur-pruning/ja/rule.png)
+
+## 結果
+
+![(a) 合成の2次脈の領域の骨格。橙はひげと判定された23本の枝。(b) ひげを除いた後の、長さを測る骨格。(a) の破線の枠を図2で拡大している。](../figures/spur-pruning/ja/before_after.png)
+
+| 骨格 | 長さ |
+|---|---|
+| ひげを除く前 | 938 px |
+| ひげを除いた後 | 702 px |
+| 脈を描いた中心線（同じ方法で測った値） | 687 px |
+
+ひげを除く前の骨格は、脈を描いた中心線より 37% 長くなりました。除いた後は 2% の差です。
+残りの差の多くは、画素の鎖に沿って測ることによるもので、線の向きによって最大で約 8% 長く出ます（[葉脈 mask と次数の追跡](vein-tracing.qmd) の5節）。
+
+## 残るものと、削れることがあるもの
+
+![(a) 端のすぐ手前にでこぼこがある自由な端。最後の区間（14 px）も直径より短い「端点から分岐点まで」の枝になり、ひげと一緒に除かれる。(b) 孤立した短い片（端点から端点まで）は残る。](../figures/spur-pruning/ja/side_effects.png)
+
+- **自由な端は、最大で直径1つ分短くなることがあります。** 脈の最後の分岐点から先端までの区間も種類 1 の枝です。先端の近くにでこぼこがあると、この区間が直径より短くなり、除かれます（図3a）。
+- **孤立した片、輪、分岐点どうしの区間は残ります。** たとえば、標本矩形の中で途切れた短い3次脈（図3b）や、塗りの小さな穴を囲む輪です。
+- **それ自体が枝分かれしたこぶは残ります。** 2本の腕は細いこぶの中の分岐点でつながり、そこでの直径が小さいので、腕のほうが基準より長くなります。
+- **親の脈の直径より短い本物の枝は除かれます。** 同じ次数の中ではまれで、長さへの影響も小さいです。
+
+## 実際の葉での影響
+
+2400 dpi でスキャンした葉の、それぞれ最新の出力で比べると、ひげを除くことで2次脈の長さは 0.2〜8.6%（中央値 1.9%、35 枚）、3次脈は 1.7〜6.6%（5 枚）短くなりました。
+2点指定で追跡した2次脈は輪郭が滑らかで、ひげが少なめです。手で塗った領域や自動で振り分けた領域のように輪郭が粗いと、短くなる割合が大きくなります。
+以前の自動振り分けの試算（3200 dpi のコナラ1枚）では、2次脈が 6%、3次脈が 9% 短くなりました（[補足資料](auto-order-archive.qmd) の 4.8 節）。
+
+この割合には自由な端で削れた分も含まれるので、ひげそのものの長さの上限と考えてください。
+
+計算時間は、2400 dpi の葉で次数あたり約 3〜18 秒です。ほかに、起動後の初回だけ、skan の numba のコンパイルに約 8 秒かかります。
+
+## パラメータ
+
+| 名前 | 値 | 役割 |
+|---|---|---|
+| $k$（`length_factor`） | 1.0 | 分岐点での $k\,d$ より短い種類 1 の枝をひげとみなす |
+| 繰り返し（`max_rounds`） | 2 | 先端近くで枝分かれしたひげのために繰り返す |
+
+::::

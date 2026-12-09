@@ -33,7 +33,7 @@ from ..order import (
 )
 from ..paths import ExportedPathFiles, export_vein_paths, measure_vein_paths
 from ..provenance import array_digest, source_file_info, write_metadata
-from ..skeleton import create_skeleton_helpers
+from ..skeleton import SPUR_PRUNING_METHOD, create_skeleton_helpers
 from ..tertiary_boxes import (
     TERTIARY_BOX_COLUMNS,
     TERTIARY_BOX_METHOD,
@@ -601,6 +601,7 @@ class MeasurementWorkflow:
             "unlabeled_vein_px": int(validation.unlabeled_vein_pixels),
             "combined_rows": "sum of per-order skeleton lengths",
             "primary_length": "one path; step cost = length / diameter^2; side branches excluded",
+            "other_lengths": SPUR_PRUNING_METHOD,
             "primary_endpoint_fallback": "two length*diameter^2 distance sweeps in strongest component",
             "branch_table": "unpruned full label mask; not the measured primary path",
             # 自動振り分けを使ったときは、その設定と結果を残す。

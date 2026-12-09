@@ -155,8 +155,7 @@ signals by `ProgressReporter` in `widgets/progress.py`.
   first. Source files and exported files remain. Opening the next image lets
   you make a new ROI.
 - The 1° vein is measured along a single width-favoring path. 2° and 3° veins
-  still add up every skeleton branch, so any remaining spurs are included in
-  the length.
+  add up the skeleton branches left after `prune_spurs` removes spurs.
 
 ## The flow as the user sees it
 
@@ -1070,7 +1069,7 @@ flowchart TD
 - 出力は `output/日時_画像名/` に1回分をまとめます。同じ秒の再出力には連番を付けます。枝テーブルには区間ごとの `mean-diameter-mm`、`median-diameter-mm`、`max-diameter-mm`（未校正ならpx）があります。
 - 保存した作業を再開するには、手順1の `Load Export / Resume` で出力フォルダを選びます。旧形式のフォルダに複数回分がある場合は、対応する `*_metadata.yaml` を選びます。3種類のNPY（葉身マスク・葉脈マスク・次数ラベル）とYAMLを一緒に保管し、元のTIFFも残してください。元画像を移動した場合は選び直せます。保存時のマスク・塗り分け・ROI・スケール・葉面積の選択・基部と先端を戻し、手順4から続きを編集できます。Otsuや次数判定は再実行しません。再出力は新しいフォルダに保存します。NPY単体やpath計測だけの出力からは復元できません。
 - 手順7の `Next Leaf / Reset Analysis` は、確認後に現在の画像と派生レイヤーを画面から外します。必要な結果は先にExportしてください。元ファイルと出力済みファイルは残ります。次の画像を開くと新しいROIを作れます。
-- 1次脈は太さ優先の1本の経路で測ります。2次・3次脈は現在も全ての骨格枝を合算するため、ヒゲが残れば長さに含まれます。
+- 1次脈は太さ優先の1本の経路で測ります。2次・3次脈は、`prune_spurs` でひげを除いた後の骨格枝を合算します。
 
 ## ユーザーから見た流れ
 

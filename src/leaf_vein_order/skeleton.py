@@ -237,6 +237,20 @@ def drop_isolated_pixels(skeleton: np.ndarray) -> np.ndarray:
     return skeleton_bool & (neighbours > 0)
 
 
+# metadata.yaml に残す、1° 以外の長さの測り方。
+SPUR_PRUNING_METHOD = {
+    "skeleton": "skimage skeletonize of each order's label region separately",
+    "spur_pruning": (
+        "remove tip-to-junction branches shorter than length_factor x vein "
+        "diameter (2 x EDT) at their junction; repeat up to max_rounds"
+    ),
+    "length_factor": 1.0,
+    "max_rounds": 2,
+    "length": "sum of skan branch-distance of the pruned skeleton",
+    "used_by": "order lengths and VLA, 3° sample boxes, distances to veins",
+}
+
+
 def prune_spurs(
     skeleton: np.ndarray,
     mask: np.ndarray,

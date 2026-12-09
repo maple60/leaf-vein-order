@@ -160,7 +160,7 @@ for name, curve in secondaries.items():
     trace = tracer.trace(mask, labels, np.array([curve[0], curve[-1]]), 2)
     labels[trace.body & (labels != 1)] = 2
 primary_region = labels == 1
-all_branches, all_length = _skeleton_and_length(primary_region)
+all_branches, all_length = _skeleton_and_length(primary_region, prune=False)
 one_path, path_length = primary_path_skeleton(
     primary_region, (tuple(first.coordinates[0]), tuple(first.coordinates[-1]))
 )

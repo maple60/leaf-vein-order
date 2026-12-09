@@ -18,7 +18,7 @@ from skimage.morphology import skeletonize
 
 from .calibration import millimetres_per_pixel, validate_positive_finite
 from .auto_order import primary_path_skeleton
-from .skeleton import drop_isolated_pixels
+from .skeleton import drop_isolated_pixels, prune_spurs
 
 
 # Label 3 is tertiary.  Following Sack & Scoffoni (2013), "major" veins are
@@ -145,7 +145,8 @@ def measure_order_labels(
     ``leaf_area_mm2`` (for example a scan taken before specimen preparation).
     An explicit ``leaf_area_mm2`` takes precedence for the mm-based VLA.
     Primary length uses one width-preferring path between marked or inferred
-    endpoints; other orders retain all branches. If supplied, the zero-filled
+    endpoints; other orders add up their skeleton branches after removing
+    spurs (:func:`~leaf_vein_order.skeleton.prune_spurs`). If supplied, the zero-filled
     ``measured_skeleton`` array receives the skeleton pixels used for QC, and
     an ``order_skeletons`` dict receives each single order's skeleton.
     """
@@ -331,13 +332,22 @@ def export_order_results(
     )
 
 
-def _skeleton_and_length(mask: np.ndarray) -> tuple[np.ndarray, float]:
+def _skeleton_and_length(
+    mask: np.ndarray, prune: bool = True
+) -> tuple[np.ndarray, float]:
+    """Skeletonize one order's region and add up its skan branch lengths.
+
+    With ``prune`` (the default, as in exports) spurs from a bumpy outline are
+    removed first, so the returned skeleton is the one that was measured.
+    """
     if not np.any(mask):
         return np.zeros(mask.shape, dtype=np.uint8), 0.0
 
     skeleton = skeletonize(mask.astype(bool)).astype(np.uint8)
     if not np.any(skeleton):
         return skeleton, 0.0
+    if prune:
+        skeleton = prune_spurs(skeleton, mask).astype(np.uint8)
 
     connected = drop_isolated_pixels(skeleton)
     if not np.any(connected):

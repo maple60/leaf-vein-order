@@ -215,6 +215,7 @@ def test_export_metadata_records_actual_processing(widget_flow, tmp_path):
     assert "napari" in meta["software"]
 
     assert meta["vein_distance"]["target"].startswith("measured 1° and 2° skeletons")
+    assert meta["order_labels"]["other_lengths"]["length_factor"] == 1.0
     distances = pd.read_csv(result.vein_distance_csv)
     assert set(distances["region"]) == {"margin", "lamina"}
     assert len(distances) == 6

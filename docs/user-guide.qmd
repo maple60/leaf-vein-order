@@ -310,8 +310,11 @@ by two length × diameter² weighted-distance sweeps in the strongest connected
 component. This assumes one primary vein; review the white measured centerline
 in the QC image, especially for broken masks or leaves with several primaries.
 Disconnected marked endpoints stop export rather than summing fragments.
-The original labels and branch table remain unpruned for inspection; their
-branch-length sum therefore need not equal the measured primary length.
+2°, 3°, and Uncertain lengths add up the skeleton branches after removing
+spurs from the bumpy outline ([Removing skeleton spurs](methods/spur-pruning.qmd));
+the 3° sample boxes and the distances use the same pruned skeletons. The
+branch table remains unpruned for inspection; its branch-length sum therefore
+need not equal the measured lengths.
 Results are not shown in the dock; a notification confirms the export and warns
 about pixels still labelled 4 (uncertain), which are excluded from every order.
 Export runs in the background so napari stays usable; a full 3200 dpi leaf
@@ -701,8 +704,10 @@ Export ごとに `日時_画像名/` のサブフォルダを作ります。同�
 推定します。これは1次脈が1本であることを前提にしているので、特にマスクが切れている葉や
 1次脈が複数ある葉では、QC 画像の白い計測中心線を確かめてください。
 指定した端点がつながっていないときは、断片を足し合わせず Export を止めます。
-元のラベルと枝の表は、確認用にひげを除かずに残します。そのため、枝の長さの合計は
-1次脈の計測値と一致しないことがあります。
+2°・3°・Uncertain の長さは、輪郭のでこぼこから出たひげを骨格から除いてから枝の長さを
+合計します（[骨格のひげの除去](methods/spur-pruning.qmd)）。3° の標本矩形と距離も、同じ
+ひげを除いた骨格を使います。枝の表は、確認用にひげを除かずに残します。そのため、枝の
+長さの合計は計測値と一致しないことがあります。
 結果は dock には表示しません。Export の完了を通知し、4（uncertain）のまま残った画素が
 あれば警告します。この画素はどの次数にも含めません。
 Export はバックグラウンドで動くので、その間も napari を使えます。3200 dpi の葉1枚で

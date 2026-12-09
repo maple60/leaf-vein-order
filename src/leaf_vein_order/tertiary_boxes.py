@@ -52,7 +52,7 @@ TERTIARY_BOX_COLUMNS = [
 TERTIARY_BOX_METHOD = {
     "box": "square of fixed size in mm, centred on the clicked point",
     "area": "confirmed leaf-mask pixels inside the box",
-    "lengths": "measured whole-leaf 1°/2°/3° skeletons clipped to the box",
+    "lengths": "measured whole-leaf 1°/2°/3° skeletons (spurs removed first) clipped to the box",
     "vla3_corrected": "(L2_box + L3_box) / A_box - VLA2 (Scoffoni & Sack protocol)",
     "vla3_leaf": "mean of the corrected box values",
     "vla_major": "VLA1 + VLA2 (whole leaf) + VLA3 (boxes)",
