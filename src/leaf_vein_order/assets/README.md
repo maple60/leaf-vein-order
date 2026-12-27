@@ -1,16 +1,17 @@
 # Folipuka assistant
 
-`folipuka.png` is the original leaf-tailed dolphin mascot generated with the
-built-in image generation tool for this project. The name Folipuka combines
-"foliage" and the Japanese floating sound "puka puka".
+`folipuka.png` is a transparent 64 × 64 pixel sprite of the guide's leaf-tailed
+dolphin. The name Folipuka combines "foliage" and the Japanese floating sound
+"puka puka".
 
-This is a static, transparent, pixel-art-style concept image, not a hand-drawn
-64 × 64 sprite or an animation. The UI scales it to fit 128 × 128 pixels using
-nearest-neighbor scaling. It can later be replaced by the user's pixel art
-at the same path without changing the guide's behavior.
+The guide displays the sprite at 128 × 128 pixels using nearest-neighbor
+scaling. Each source pixel fills a 2 × 2 square. See the
+[Aseprite source and export instructions](../../../art/folipuka/README.md)
+to edit the artwork or reproduce the original pixel layout.
 
-Use **フォリプカちゃんを表示 / Show Folipuka** in the workflow dock to show or hide it.
+Use **ガイドを表示 / Show Guide** in the workflow dock to show or hide it.
 Drag the dolphin to move the guide within the current napari window. The
-speech bubble follows it and explains the open workflow section in Japanese.
+speech bubble follows it and explains the open workflow section in English
+or Japanese.
 The × button hides the guide; the checkbox shows it again. Positions are kept
 while the window is open, but are not saved between app sessions.
